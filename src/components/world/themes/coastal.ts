@@ -2,6 +2,13 @@ import * as T from "three";
 import { centers, paths, river, type Pt } from "../plan";
 import { createBuilder } from "./helpers";
 import {
+  drawDetailedBuilding,
+  drawTree,
+  fillDistrictLot,
+  plantAvenue,
+  type BldgStyle,
+} from "./craft";
+import {
   EXP_CENTER_X,
   EXP_CENTER_Z,
   EXP_DEPTH,
@@ -25,39 +32,40 @@ const coastalRoof = ["#2c6378", "#bd5c3e", "#467d91", "#cc7e54", "#315361"];
 const containerColors = ["#c44b38", "#2d6485", "#2c826d", "#d49438", "#4d647a", "#e6c453"];
 const leaf = ["#4f7848", "#5f8a52", "#789a5c", "#3f6a45", "#89a363"];
 
-/** Estuary centerline: aligns with river(x) so Site A sits cleanly over the shipping channel */
+const coastalStyle: BldgStyle = {
+  walls: coastalWall,
+  roofs: coastalRoof,
+  trim: "#e5ecec",
+  window: "#3c5866",
+  windowSide: "#496573",
+  awnings: ["#2e6e85", "#c6633d", "#e3a73b"],
+  terrace: "#c6cfd1",
+  pitchedProb: 0.45,
+  tankProb: 0.55,
+};
+
 export function estuaryZ(x: number) {
   return river(x);
 }
 
-/** Wide coastal estuary that flares rapidly into the ~33% open ocean on the west */
 export function estuaryHalfWidth(x: number) {
-  if (x < 210) {
-    const t = Math.max(0, (210 - x) / 110);
-    return 40 + t * 55;
-  }
-  if (x > 655) {
-    // Reservoir widens behind upstream dam
-    return 46;
-  }
-  return 36;
+  if (x < 210) return 40 + Math.max(0, (210 - x) / 110) * 52;
+  if (x > 655) return 44;
+  return 35;
 }
 
-/** Coastline X position (everything WEST of this X is open ocean, ~33% of map!) */
 export function coastlineX(z: number, expanded: boolean): number {
-  const base = expanded ? 112 : 168;
-  // Natural undulating peninsula coastline curving around the harbour wards
-  const wave = 16 * Math.sin((z - 180) / 105) + 8 * Math.cos(z / 58);
-  // Keep W2/W3/W5 centroids solidly on land/quayside
-  if (z > 130 && z < 340) return Math.min(base + wave, 108);
-  if (z > 450 && z < 590) return Math.min(base + wave, 112);
+  const base = expanded ? 114 : 168;
+  const wave = 14 * Math.sin((z - 180) / 105) + 7 * Math.cos(z / 58);
+  if (z > 130 && z < 340) return Math.min(base + wave, 110);
+  if (z > 450 && z < 590) return Math.min(base + wave, 114);
   return base + wave;
 }
 
 export const coastalMeta: ThemeMeta = {
   id: "coastal",
   name: "Coastal",
-  subtitle: "Open Sea (~33%) · Shipping Port & Dam",
+  subtitle: "Open Sea (~30%) · Dense Shipping Port",
   waterBody: "Open Sea & Estuary",
   wardNames: [
     "Harbour Market",
@@ -86,26 +94,20 @@ export const coastalMeta: ThemeMeta = {
     bridgeRail: "#f2e8d4",
     bridgePier: "#939c9c",
   },
-  // Shows large ocean on west (~33%) + wide shipping channel across W2/W3 + reservoir behind east dam
   minimapWaterPath:
     "M90 60 L195 60 Q220 220 198 355 Q330 415 510 385 L710 385 L710 422 Q510 418 198 442 Q220 535 190 630 L90 630 Z",
   minimapWaterWidth: 0,
   minimapExtras: [
-    // Fill closed ocean/estuary polygon cleanly
     {
       d: "M90 60 L175 60 Q192 220 180 348 Q330 402 520 374 L710 374 L710 412 Q520 404 182 436 Q195 520 172 630 L90 630 Z",
       fill: "#5ea7c7",
       stroke: "#367f9e",
       strokeWidth: 4,
     },
-    // Breakwater arms at harbour mouth
     { d: "M150 318 L205 338", stroke: "#757c7d", strokeWidth: 8 },
     { d: "M152 468 L205 446", stroke: "#757c7d", strokeWidth: 8 },
-    // Upstream dam wall on east
     { d: "M668 354 L668 424", stroke: "#596263", strokeWidth: 11 },
-    // Lighthouse on west breakwater headland
     { d: "M152 318 L152 318.1", stroke: "#c84637", strokeWidth: 16 },
-    // Tiny ship silhouettes in open sea
     { d: "M118 230 L132 230", stroke: "#9e382e", strokeWidth: 10 },
     { d: "M125 415 L145 415", stroke: "#284d63", strokeWidth: 10 },
     { d: "M116 530 L134 530", stroke: "#d49438", strokeWidth: 9 },
@@ -121,7 +123,7 @@ export const coastalMeta: ThemeMeta = {
     [610, 410],
   ],
   cameraTargets: {
-    City: [330, 360],
+    City: [365, 360],
     W1: [414, 325],
     W2: centers[1],
     W3: centers[2],
@@ -144,18 +146,8 @@ interface MovingVessel {
 
 function buildCoastal(_hero: boolean, expanded: boolean): ThemeBuildResult {
   const group = new T.Group();
-  const {
-    rand,
-    pick,
-    box,
-    round,
-    tree,
-    spire,
-    detailBox,
-    add,
-    road,
-    flushBatches,
-  } = createBuilder(41);
+  const ctx = createBuilder(41);
+  const { rand, pick, box, round, tree, spire, detailBox, add, road, flushBatches } = ctx;
   const detailObjects: T.Object3D[] = [];
 
   const minX = expanded ? EXP_MIN_X : 90;
@@ -167,33 +159,6 @@ function buildCoastal(_hero: boolean, expanded: boolean): ThemeBuildResult {
   const centerX = expanded ? EXP_CENTER_X : 390;
   const centerZ = expanded ? EXP_CENTER_Z : 360;
 
-  function plant(x: number, z: number, k = 1) {
-    const h = (8 + rand() * 8) * k;
-    add(x, z, 0, 1.4, 1.4, h * 0.72, "#755a44");
-    add(x, z, h * 0.34, h * 0.66, h * 0.66, h * 0.78, pick(leaf), tree, rand() * 3);
-  }
-
-  function coastalBuilding(
-    x: number,
-    z: number,
-    w: number,
-    d: number,
-    h: number,
-    ward: number,
-    pitchedProb = 0.55,
-  ) {
-    const c = pick(coastalWall);
-    const pitched = rand() < pitchedProb;
-    add(x, z, 0, w, d, h, c, box, 0, ward);
-    add(x, z, h, w + 0.9, d + 0.9, 1.0, pitched ? pick(coastalRoof) : "#dfe6e5");
-    if (pitched) add(x, z, h + 1, w, d, 4.5, pick(coastalRoof), spire);
-    else add(x, z, h + 1, w * 0.75, d * 0.75, 0.4, "#bec8c9");
-    for (let y = 3; y < h - 1; y += 5) {
-      add(x, z + d / 2, y, w * 0.52, 0.3, 2.2, "#46606e", detailBox);
-      add(x + w / 2, z, y, 0.3, d * 0.52, 2.1, "#4e6875", detailBox);
-    }
-  }
-
   function gantryCrane(x: number, z: number, dir = 1) {
     for (const dx of [-4.5, 4.5]) {
       add(x + dx, z - 6.5, 0, 2.1, 2.1, 31, "#d9642e");
@@ -204,14 +169,12 @@ function buildCoastal(_hero: boolean, expanded: boolean): ThemeBuildResult {
     add(x, z - dir * 5, 31, 8.5, 8.5, 5, "#eef3f4");
   }
 
-  // Deep ocean seabed spanning ENTIRE map underneath (west ~33% is open water!)
+  // Full ocean plinth & animated water plane (~31% open sea on west!)
   add(centerX, centerZ, -29, width, depth, 16, "#5a686e");
   add(centerX, centerZ, -13.5, width, depth, 6.5, "#19536b");
 
-  // Full animated ocean + estuary + reservoir water surface!
-  const waterGeo = new T.PlaneGeometry(width, depth, 72, 48).rotateX(-Math.PI / 2);
   const waterways = new T.Mesh(
-    waterGeo,
+    new T.PlaneGeometry(width, depth, 72, 48).rotateX(-Math.PI / 2),
     new T.MeshStandardMaterial({
       color: "#25708f",
       roughness: 0.24,
@@ -223,54 +186,38 @@ function buildCoastal(_hero: boolean, expanded: boolean): ThemeBuildResult {
   waterways.position.set(centerX, -6, centerZ);
   group.add(waterways);
 
-  // Carve the CONTINENT / LANDMASS east of the undulating coastline (X >= coastX)
-  // with the wide shipping estuary carved cleanly between W2 and W3!
+  // Carve landmass east of undulating coastline
   const stepZ = expanded ? 12 : 8;
   for (let z = minZ + stepZ / 2; z < maxZ; z += stepZ) {
     const cx = coastlineX(z, expanded);
-    // Keep estuary channel completely open (carve straight to east dam & reservoir)
     const chCenter = estuaryZ(Math.max(cx, 250));
     const hw = z > 320 && z < 470 ? estuaryHalfWidth(250) : 0;
-    const isMainChannel = hw > 0 && Math.abs(z - chCenter) < hw + 10;
-
-    if (!isMainChannel) {
-      const landW = maxX - cx;
-      add(cx + landW / 2, z, -11, landW, stepZ + 0.4, 11, "#d5d3ba");
-      // Concrete seawall / riprap quay edge facing the open ocean
-      add(cx + 3, z, -7, 8, stepZ + 0.4, 7.6, "#889191");
-      if (rand() < 0.35) {
-        add(cx - 2, z, -5.8, 5, 5, 2.4, "#727875", tree);
-      }
-      // Subtle white ocean surf along the seawall
-      if (rand() < 0.65) {
-        add(cx - 8 - rand() * 8, z, -5.75, 2.4, rand() * 10 + 4, 0.25, "#cdecf7");
-      }
-    } else {
-      // Only fill land east of the upstream dam? No, estuary continues east to reservoir
-      // Keep north & south banks solid along the channel (drawn below)
-    }
+    if (hw > 0 && Math.abs(z - chCenter) < hw + 10) continue;
+    const landW = maxX - cx;
+    add(cx + landW / 2, z, -11, landW, stepZ + 0.4, 11, "#d5d3ba");
+    add(cx + 3, z, -7, 8, stepZ + 0.4, 7.6, "#889191");
+    if (rand() < 0.35) add(cx - 2, z, -5.8, 5, 5, 2.4, "#727875", tree);
+    if (rand() < 0.68) add(cx - 8 - rand() * 8, z, -5.75, 2.6, rand() * 11 + 4, 0.25, "#cdecf7");
   }
 
-  // Exact estuary north/south banks inside the harbour corridor (x from coastX..maxX)
+  // Exact estuary north/south banks
   const bankStep = expanded ? 10 : 6;
-  for (let x = Math.max(minX, expanded ? 108 : 165); x < maxX; x += bankStep) {
+  for (let x = Math.max(minX, expanded ? 110 : 165); x < maxX; x += bankStep) {
     const cz = estuaryZ(x);
     const hw = estuaryHalfWidth(x);
     const nEdge = cz - hw;
     const sEdge = cz + hw;
-    // Fill north lip above channel
     if (nEdge > 315) {
       add(x, (310 + nEdge) / 2, -11, bankStep + 0.3, Math.max(2, nEdge - 310), 11, "#d5d3ba");
       add(x, nEdge - 2, -7, bankStep + 0.3, 6, 7.7, "#858f91");
     }
-    // Fill south lip below channel
     if (sEdge < 475) {
       add(x, (480 + sEdge) / 2, -11, bankStep + 0.3, Math.max(2, 480 - sEdge), 11, "#d5d3ba");
       add(x, sEdge + 2, -7, bankStep + 0.3, 6, 7.7, "#858f91");
     }
   }
 
-  // Long sweeping ROCKY BREAKWATERS extending into the open ocean to shelter the port!
+  // Sweeping rocky breakwaters sheltering the harbour mouth
   const bwNorth: Pt[] = expanded
     ? [[120, 322], [40, 310], [-30, 332]]
     : [[172, 328], [130, 322], [112, 334]];
@@ -285,14 +232,12 @@ function buildCoastal(_hero: boolean, expanded: boolean): ThemeBuildResult {
       const ang = Math.atan2(b[0] - a[0], b[1] - a[1]);
       add((a[0] + b[0]) / 2, (a[1] + b[1]) / 2, -6, 14, len + 8, 9.5, "#788080", box, ang);
       for (let t = 0; t <= 1; t += 0.16) {
-        const px = a[0] + (b[0] - a[0]) * t;
-        const pz = a[1] + (b[1] - a[1]) * t;
-        add(px, pz, -5.5, 11, 10, 6.2, "#909996", tree, rand());
+        add(a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, -5.5, 11, 10, 6.2, "#909996", tree, rand());
       }
     }
   }
 
-  // Ocean Shipping Buoys & Marker Posts
+  // Ocean shipping buoys + offshore islands
   for (const [bx, bz, col] of [
     [expanded ? -90 : 108, 378, "#d94b3b"],
     [expanded ? -110 : 108, 420, "#2da866"],
@@ -304,260 +249,204 @@ function buildCoastal(_hero: boolean, expanded: boolean): ThemeBuildResult {
     add(bx, bz, -2, 1.4, 1.4, 6.5, "#f5f4ee", round);
     add(bx, bz, 4.5, 2.6, 2.6, 2, "#fff0a6", round);
   }
-
-  // Open-ocean offshore island (adds depth across the ~33% sea expanse!)
   if (expanded) {
-    add(-135, 130, -7, 74, 54, 11, "#7c857d", tree);
-    add(-135, 130, 3, 52, 38, 5, "#6b8f5c", tree);
-    plant(-145, 125, 1.1);
-    plant(-122, 136, 0.9);
-    // Secondary rocky reef near southern shipping lane
-    add(-120, 690, -7, 86, 62, 10, "#757f7a", tree);
-    add(-120, 690, 2, 60, 42, 4.5, "#749664", tree);
-    plant(-130, 682, 1.0);
-    plant(-108, 698, 0.85);
+    // North & south offshore headland islands with tiny watch towers & trees
+    for (const [ix, iz, r] of [[-128, 120, 42], [-115, 695, 48]]) {
+      add(ix, iz, -7, r * 1.9, r * 1.35, 11, "#79837a", tree);
+      add(ix, iz, 3, r * 1.3, r * 0.92, 5, "#678c56", tree);
+      drawTree(ctx, ix - 14, iz - 6, leaf, "#755a44", 1.0, 5);
+      drawTree(ctx, ix + 12, iz + 6, leaf, "#755a44", 0.9, 5);
+      add(ix + 2, iz - 2, 5, 10, 10, 11, "#f2efe8", round);
+      add(ix + 2, iz - 2, 16, 12, 12, 5, "#c84637", spire);
+    }
   }
 
-  // Animated CARGO SHIPS, CONTAINER BARGES & TRAWLERS actively traveling on the sea & into port!
+  // 6 Animated Cargo Ships, Container Barges & Trawlers!
   const movingVessels: MovingVessel[] = [];
-  function createVessel(
-    len: number,
-    width: number,
-    hullColor: string,
-    cargo: boolean,
-    curvePts: Pt[],
-    speed: number,
-    offset: number,
-  ) {
-    const vGroup = new T.Group();
-    const hull = new T.Mesh(
-      new T.BoxGeometry(width, 4.8, len),
-      new T.MeshStandardMaterial({ color: hullColor, roughness: 0.55 }),
-    );
+  function createVessel(len: number, w: number, hullCol: string, cargo: boolean, pts: Pt[], speed: number, offset: number) {
+    const vg = new T.Group();
+    const hull = new T.Mesh(new T.BoxGeometry(w, 4.8, len), new T.MeshStandardMaterial({ color: hullCol, roughness: 0.55 }));
     hull.position.set(0, 2.2, 0);
     hull.castShadow = true;
-    vGroup.add(hull);
-    // Tapered bow
+    vg.add(hull);
     const bow = new T.Mesh(
-      new T.ConeGeometry(width * 0.52, len * 0.24, 4).rotateY(Math.PI / 4).rotateX(Math.PI / 2),
-      new T.MeshStandardMaterial({ color: hullColor, roughness: 0.55 }),
+      new T.ConeGeometry(w * 0.52, len * 0.24, 4).rotateY(Math.PI / 4).rotateX(Math.PI / 2),
+      new T.MeshStandardMaterial({ color: hullCol, roughness: 0.55 }),
     );
     bow.position.set(0, 2.4, len * 0.58);
-    vGroup.add(bow);
-    // White wheelhouse cabin
-    const cabin = new T.Mesh(
-      new T.BoxGeometry(width * 0.78, 8.2, len * 0.22),
-      new T.MeshStandardMaterial({ color: "#f2f6f7", roughness: 0.4 }),
-    );
+    vg.add(bow);
+    const cabin = new T.Mesh(new T.BoxGeometry(w * 0.78, 8.2, len * 0.22), new T.MeshStandardMaterial({ color: "#f2f6f7", roughness: 0.4 }));
     cabin.position.set(0, 8.2, -len * 0.28);
-    vGroup.add(cabin);
-    const bridgeWin = new T.Mesh(
-      new T.BoxGeometry(width * 0.72, 2.1, len * 0.08),
-      new T.MeshStandardMaterial({ color: "#2b4757" }),
-    );
-    bridgeWin.position.set(0, 10.6, -len * 0.2);
-    vGroup.add(bridgeWin);
+    vg.add(cabin);
+    const win = new T.Mesh(new T.BoxGeometry(w * 0.72, 2.1, len * 0.08), new T.MeshStandardMaterial({ color: "#2b4757" }));
+    win.position.set(0, 10.6, -len * 0.2);
+    vg.add(win);
     if (cargo) {
       for (let c = 0; c < 3; c++) {
         const cont = new T.Mesh(
-          new T.BoxGeometry(width * 0.78, 4.2, len * 0.17),
+          new T.BoxGeometry(w * 0.78, 4.2, len * 0.17),
           new T.MeshStandardMaterial({ color: containerColors[(c + Math.floor(offset * 10)) % containerColors.length] }),
         );
         cont.position.set(0, 6.7, len * (-0.02 + c * 0.19));
-        vGroup.add(cont);
+        vg.add(cont);
       }
     }
-    // White wake behind vessel
     const wake = new T.Mesh(
-      new T.PlaneGeometry(width * 0.9, len * 0.65).rotateX(-Math.PI / 2),
-      new T.MeshBasicMaterial({ color: "#d6f2fa", transparent: true, opacity: 0.42 }),
+      new T.PlaneGeometry(w * 0.95, len * 0.68).rotateX(-Math.PI / 2),
+      new T.MeshBasicMaterial({ color: "#d6f2fa", transparent: true, opacity: 0.44 }),
     );
-    wake.position.set(0, 0.35, -len * 0.78);
-    vGroup.add(wake);
-
-    vGroup.position.y = -5.9;
-    group.add(vGroup);
-    const curve = new T.CatmullRomCurve3(
-      curvePts.map(([px, pz]) => new T.Vector3(px, -5.9, pz)),
-      false,
-      "catmullrom",
-      0.35,
-    );
-    movingVessels.push({ group: vGroup, curve, speed, offset });
+    wake.position.set(0, 0.35, -len * 0.8);
+    vg.add(wake);
+    vg.position.y = -5.9;
+    group.add(vg);
+    const curve = new T.CatmullRomCurve3(pts.map(([px, pz]) => new T.Vector3(px, -5.9, pz)), false, "catmullrom", 0.35);
+    movingVessels.push({ group: vg, curve, speed, offset });
   }
 
-  // Open-ocean freight corridor heading North <-> South (~30% sea side)
-  createVessel(
-    56,
-    14,
-    "#8e3026",
-    true,
-    expanded
-      ? [[-160, 820], [-115, 580], [-85, 360], [-75, 110], [-100, -110]]
-      : [[102, 595], [108, 420], [104, 240], [108, 125]],
-    0.045,
-    0.1,
-  );
-  createVessel(
-    46,
-    12,
-    "#26526b",
-    true,
-    expanded
-      ? [[-45, -100], [-30, 140], [-42, 390], [-52, 620], [-65, 830]]
-      : [[126, 120], [128, 290], [122, 460], [125, 598]],
-    0.052,
-    0.45,
-  );
-  // Inbound/outbound container ship entering harbour mouth toward W2 port cranes
-  createVessel(
-    42,
-    11,
-    "#336e5d",
-    true,
-    expanded
-      ? [[-185, 420], [-95, 405], [15, 398], [135, 385], [220, 380], [135, 395], [-10, 412], [-185, 430]]
-      : [[108, 404], [155, 392], [220, 382], [155, 398], [108, 412]],
-    0.036,
-    0.22,
-  );
-  // Fishing trawler circling south of lighthouse to W3 jetties
-  createVessel(
-    22,
-    7.5,
-    "#d49438",
-    false,
-    expanded
-      ? [[-155, 620], [-65, 560], [45, 520], [92, 495], [20, 560], [-85, 645], [-155, 620]]
-      : [[108, 550], [132, 515], [155, 478], [135, 528], [108, 560]],
-    0.068,
-    0.7,
-  );
-  // Second trawler near northern creek approach
-  createVessel(
-    20,
-    7,
-    "#e6edf0",
-    false,
-    expanded
-      ? [[-165, 210], [-75, 240], [35, 265], [75, 285], [0, 225], [-105, 190], [-165, 210]]
-      : [[108, 220], [135, 255], [155, 290], [132, 240], [108, 220]],
-    0.062,
-    0.35,
-  );
+  createVessel(58, 14, "#8e3026", true, expanded ? [[-165, 820], [-115, 580], [-85, 360], [-75, 110], [-100, -110]] : [[102, 595], [108, 420], [104, 240], [108, 125]], 0.044, 0.1);
+  createVessel(48, 12, "#26526b", true, expanded ? [[-45, -100], [-30, 140], [-42, 390], [-52, 620], [-65, 830]] : [[126, 120], [128, 290], [122, 460], [125, 598]], 0.05, 0.45);
+  createVessel(44, 11, "#336e5d", true, expanded ? [[-185, 420], [-95, 405], [15, 398], [135, 385], [220, 380], [135, 395], [-10, 412], [-185, 430]] : [[108, 404], [155, 392], [220, 382], [155, 398], [108, 412]], 0.036, 0.22);
+  createVessel(24, 7.5, "#d49438", false, expanded ? [[-155, 620], [-65, 560], [45, 520], [92, 495], [20, 560], [-85, 645], [-155, 620]] : [[108, 550], [132, 515], [155, 478], [135, 528], [108, 560]], 0.068, 0.7);
+  createVessel(22, 7, "#e6edf0", false, expanded ? [[-165, 210], [-75, 240], [35, 265], [75, 285], [0, 225], [-105, 190], [-165, 210]] : [[108, 220], [135, 255], [155, 290], [132, 240], [108, 220]], 0.062, 0.35);
+  if (expanded) {
+    createVessel(34, 9.5, "#4d647a", true, [[10, -100], [35, 50], [55, 210], [18, 275], [-15, 140], [10, -100]], 0.048, 0.58);
+  }
 
-  // Port piers extending westward from W2 and W3 RIGHT into the ocean/harbour!
-  for (const pz of [250, 295]) {
-    add(expanded ? 92 : 148, pz, -2, expanded ? 48 : 34, 16, 2.5, "#9ea4a4");
+  // Port piers & gantry cranes transferring containers straight to land!
+  for (const pz of [245, 295, 500, 565]) {
+    if (!expanded && pz > 400) continue;
+    add(expanded ? 92 : 148, pz, -2, expanded ? 50 : 34, 16, 2.5, "#9ea4a4");
     gantryCrane(expanded ? 86 : 146, pz, 0);
   }
-  // Container yard stacks right at the quayside offloading goods onto land!
-  for (let row = 0; row < 4; row++) {
-    for (let col = 0; col < 3; col++) {
-      const x = 132 + col * 18;
-      const z = 236 + row * 19;
-      const stackH = 1 + Math.floor(rand() * 3);
-      for (let s = 0; s < stackH; s++) {
-        add(x, z, s * 4.2, 14, 7, 4, pick(containerColors), box, 0, 1);
-      }
-    }
-  }
-  // W2 port gantry cranes facing the main shipping estuary
   gantryCrane(175, 344, 1);
   gantryCrane(215, 340, 1);
 
-  // W3 Fishing Harbour piers & moored trawlers along the south bank
-  for (const jx of [142, 178, 214]) {
-    const jz = estuaryZ(jx) + estuaryHalfWidth(jx) - 10;
-    add(jx, jz, -2, 6, 30, 2.2, "#8f7153");
-  }
-
-  // Lots anchored inside identical ward zones (east of coastlineX!)
-  const lots: [number, number, number, number, number][] = [
-    [130, 275, 122, 150, 4],
-    [130, 216, 176, 210, 4],
-    [268, 325, 179, 219, 4],
-    [186, 224, 229, 315, 1],
-    [270, 311, 285, 344, 1],
-    [358, 472, 180, 249, 0],
-    [360, 469, 266, 329, 0],
-    [373, 461, 354, 370, 0],
-    [502, 556, 279, 334, 5],
-    [586, 647, 228, 319, 5],
-    [363, 474, 120, 152, 5],
-    [576, 655, 127, 205, 5],
-    [130, 218, 456, 505, 2],
-    [132, 221, 535, 586, 2],
-    [260, 339, 537, 590, 2],
-    [382, 460, 543, 592, 3],
-    [506, 558, 478, 578, 3],
-    [590, 657, 474, 585, 5],
-  ];
-
-  for (const [x1, x2, z1, z2, i] of lots) {
-    add(
-      (x1 + x2) / 2,
-      (z1 + z2) / 2,
-      0,
-      x2 - x1 + 4,
-      z2 - z1 + 4,
-      0.28,
-      i === 1 ? "#aeb5b4" : i === 3 ? "#93b08b" : i === 4 ? "#c9c4aa" : "#c7cbd0",
-    );
-    const step = i === 1 ? 26 : i === 3 ? 27 : i === 2 ? 22 : i === 0 ? 14 : 17;
-    const nx = Math.max(1, Math.floor((x2 - x1) / step));
-    const nz = Math.max(1, Math.floor((z2 - z1) / step));
-    const u = (x2 - x1) / nx;
-    const v = (z2 - z1) / nz;
-    for (let a = 0; a < nx; a++) {
-      for (let b = 0; b < nz; b++) {
-        const x = x1 + (a + 0.5) * u;
-        const z = z1 + (b + 0.5) * v;
-        if (rand() < (i === 0 ? 0.05 : i === 1 ? 0.08 : 0.16)) {
-          plant(x, z, i === 4 ? 0.72 : 0.9);
-          continue;
-        }
-        if (i === 1) {
-          add(x, z, 0, u - 4, v - 5, 13, "#d2dade", box, 0, 1);
-          add(x, z, 13, u - 2, v - 3, 3.8, "#476978", spire);
-        } else if (i === 2) {
-          add(x, z, 0, u - 3, v - 5, 8.5, "#e7e4db", box, 0, 2);
-          add(x, z, 8.5, u - 1, v - 3, 4.2, pick(["#3b6f85", "#c46c47"]), spire);
-        } else if (i === 4) {
-          add(x - 3, z - 2, 0, 1.4, 1.4, 2.5, "#78624b");
-          add(x + 3, z + 2, 0, 1.4, 1.4, 2.5, "#78624b");
-          coastalBuilding(x, z, u - 3, v - 4, 6 + Math.floor(rand() * 2) * 3, 4, 0.8);
-        } else {
-          coastalBuilding(
-            x,
-            z,
-            u - 2.2 - rand() * 1.5,
-            v - 3 - rand() * 1.5,
-            (i === 5 ? 16 : i === 0 ? 11 : 13) + Math.floor(rand() * 4) * 3.5,
-            i,
-            i === 0 ? 0.65 : 0.45,
-          );
-        }
-        if (i === 0) {
-          add(
-            x,
-            z + v / 2 - 1,
-            4,
-            u - 3,
-            3,
-            0.8,
-            pick(["#2e6e85", "#c6633d", "#e3a73b"]),
-            detailBox,
-          );
-        }
+  // Dense shipping container yards at W2 quay
+  for (let row = 0; row < 4; row++) {
+    for (let col = 0; col < 3; col++) {
+      const stackH = 1 + Math.floor(rand() * 3);
+      for (let s = 0; s < stackH; s++) {
+        add(132 + col * 18, 236 + row * 19, s * 4.2, 14, 7, 4, pick(containerColors), box, 0, 1);
       }
     }
   }
+  for (const jx of [142, 178, 214]) {
+    add(jx, estuaryZ(jx) + estuaryHalfWidth(jx) - 10, -2, 6, 30, 2.2, "#8f7153");
+  }
 
-  // W4 Maritime University + navigation dome
+  // CORE 6-WARD HIGH-CRAFT LOTS
+  const coreLots: Array<[number, number, number, number, number, "bazaar" | "residential" | "campus" | "warehouse"]> = [
+    [130, 275, 122, 150, 4, "residential"],
+    [130, 216, 176, 210, 4, "residential"],
+    [268, 325, 179, 219, 4, "residential"],
+    [186, 224, 229, 315, 1, "warehouse"],
+    [270, 311, 285, 344, 1, "warehouse"],
+    [358, 472, 180, 249, 0, "bazaar"],
+    [360, 469, 266, 329, 0, "bazaar"],
+    [373, 461, 354, 370, 0, "bazaar"],
+    [502, 556, 279, 334, 5, "residential"],
+    [586, 647, 228, 319, 5, "residential"],
+    [363, 474, 120, 152, 5, "residential"],
+    [576, 655, 127, 205, 5, "residential"],
+    [130, 218, 456, 505, 2, "warehouse"],
+    [132, 221, 535, 586, 2, "warehouse"],
+    [260, 339, 537, 590, 2, "warehouse"],
+    [382, 460, 543, 592, 3, "campus"],
+    [506, 558, 478, 578, 3, "campus"],
+    [590, 657, 474, 585, 5, "residential"],
+  ];
+
+  for (const [x1, x2, z1, z2, ward, kind] of coreLots) {
+    fillDistrictLot(ctx, x1, x2, z1, z2, ward, ward === 1 ? "#aeb5b4" : ward === 3 ? "#93b08b" : "#c7cbd0", kind, coastalStyle, leaf, {
+      step: ward === 1 ? 26 : ward === 3 ? 27 : ward === 2 ? 22 : ward === 0 ? 14 : 17,
+      minH: ward === 1 ? 13 : ward === 2 ? 9 : ward === 5 ? 15 : ward === 4 ? 7 : 11,
+      levels: ward === 4 ? 2 : 4,
+      warehouseWall: "#dce3e6",
+      warehouseRoof: ward === 1 ? "#3b667a" : "#c46c47",
+    });
+  }
+
+  // EXPANDED DENSE COASTAL TOWN — EVERY INCH OF LAND (east/north/south of sea!) FILLED WITH CRAFT!
+  if (expanded) {
+    const outerLots: Array<[number, number, number, number, "bazaar" | "residential" | "campus" | "warehouse" | "park"]> = [
+      // North waterfront & inland town
+      [130, 232, -112, 88, "warehouse"],
+      [248, 332, -112, 88, "residential"],
+      [352, 468, -112, -8, "bazaar"],
+      [352, 468, 12, 92, "bazaar"],
+      [486, 560, -112, 88, "residential"],
+      [636, 766, -112, 88, "residential"],
+      [786, 962, -112, -8, "residential"],
+      [786, 962, 12, 92, "park"],
+      // South port logistics, campus & coastal town
+      [130, 232, 624, 728, "warehouse"],
+      [130, 232, 748, 835, "park"],
+      [252, 354, 624, 728, "campus"],
+      [252, 354, 748, 835, "residential"],
+      [372, 464, 624, 728, "park"],
+      [372, 464, 748, 835, "campus"],
+      [496, 598, 624, 728, "residential"],
+      [496, 598, 748, 835, "residential"],
+      [636, 774, 624, 728, "residential"],
+      [636, 774, 748, 835, "residential"],
+      [794, 962, 624, 728, "residential"],
+      [794, 962, 748, 835, "residential"],
+      // East dense coastal township & bazaar avenues
+      [682, 818, 120, 224, "residential"],
+      [838, 962, 120, 224, "residential"],
+      [682, 818, 244, 336, "bazaar"],
+      [838, 962, 244, 336, "residential"],
+      [682, 818, 460, 502, "park"],
+      [838, 962, 460, 502, "residential"],
+      [682, 818, 538, 606, "residential"],
+      [838, 962, 538, 606, "residential"],
+    ];
+
+    for (const [x1, x2, z1, z2, kind] of outerLots) {
+      fillDistrictLot(ctx, x1, x2, z1, z2, -1, kind === "park" ? "#93b08b" : kind === "warehouse" ? "#b3babb" : "#c7cbd0", kind, coastalStyle, leaf, {
+        step: kind === "warehouse" ? 32 : kind === "bazaar" ? 16 : 21,
+        minH: kind === "warehouse" ? 12 : kind === "residential" ? 14 : 11,
+        levels: kind === "residential" ? 4 : 3,
+        warehouseWall: "#dce3e6",
+        warehouseRoof: "#3b667a",
+      });
+    }
+
+    // Coastal arterial roads
+    const outerRoads: Pt[][] = [
+      [[118, 102], [976, 102]],
+      [[666, 234], [976, 234]],
+      [[666, 520], [976, 520]],
+      [[118, 614], [976, 614]],
+      [[118, 738], [976, 738]],
+      [[240, -126], [240, 118]],
+      [[240, 595], [240, 846]],
+      [[340, -126], [340, 120]],
+      [[480, -126], [480, 170]],
+      [[480, 595], [480, 846]],
+      [[577, -126], [577, 136]],
+      [[666, -126], [666, 846]],
+      [[828, -126], [828, 345]],
+      [[828, 445], [828, 846]],
+    ];
+    for (const ps of outerRoads) road(ps, 9, "#e3e4df", "#6c7578", "#f1ead0");
+
+    // East reservoir crossing bridge
+    const ez = estuaryZ(828);
+    for (let j = -1; j <= 1; j++) add(828, ez + j * 24, -8, 13, 4, 8, "#8e9694");
+    for (const dx of [-6, 6]) add(828 + dx, ez, 1, 1, 96, 1.45, "#e2dfd5");
+
+    // Perimeter tree avenues along land borders
+    plantAvenue(ctx, [120, -126], [976, -126], 24, leaf);
+    plantAvenue(ctx, [120, 846], [976, 846], 24, leaf);
+    plantAvenue(ctx, [976, -126], [976, 330], 24, leaf);
+    plantAvenue(ctx, [976, 450], [976, 846], 24, leaf);
+  }
+
+  // W4 Maritime University dome
   add(426, 486, 0, 82, 57, 0.5, "#87ab8d");
-  for (const x of [394, 458]) coastalBuilding(x, 485, 14, 50, 14, 3, 0.1);
-  coastalBuilding(426, 466, 51, 16, 17, 3, 0.1);
+  for (const x of [394, 458]) drawDetailedBuilding(ctx, x, 485, 14, 50, 14, 3, coastalStyle);
+  drawDetailedBuilding(ctx, 426, 466, 51, 16, 17, 3, coastalStyle);
   add(426, 466, 18, 16, 16, 9, "#eef4f5", round);
   add(426, 466, 27, 15, 15, 6, "#2c5f78", spire);
 
@@ -569,11 +458,11 @@ function buildCoastal(_hero: boolean, expanded: boolean): ThemeBuildResult {
     add(x, 256, h + 7, 1, 1, 5, "#d8a84a");
   }
 
-  // W5 Sea Breakwaters shielding the creek homes
+  // W5 breakwaters
   add(156, 198, -2, 70, 8, 6.5, "#7f8786");
   add(258, 196, -2, 86, 8, 6.5, "#7f8786");
 
-  // Upstream Concrete Gravity Dam + Spillway on east end (x=668, clear of Site B ROW)
+  // Upstream Concrete Gravity Dam + Spillway
   const damZ = estuaryZ(668);
   add(668, damZ, -10, 16, 92, 34, "#b8bebd");
   add(668, damZ, 23, 20, 92, 3.5, "#d9dede");
@@ -582,7 +471,7 @@ function buildCoastal(_hero: boolean, expanded: boolean): ThemeBuildResult {
     add(655, damZ + dz, -5.8, 11, 10, 1.5, "#cdebf7");
   }
 
-  // Striped Coastal Lighthouse on the northern breakwater tip
+  // Rotating Coastal Lighthouse on breakwater headland
   const lhX = expanded ? -26 : 114;
   const lhZ = expanded ? 330 : 332;
   add(lhX, lhZ, -5, 28, 28, 10, "#7b8382", round);
@@ -598,63 +487,10 @@ function buildCoastal(_hero: boolean, expanded: boolean): ThemeBuildResult {
   const beamGeo = new T.ConeGeometry(18, 135, 12, 1, true);
   beamGeo.rotateX(Math.PI / 2);
   beamGeo.translate(0, 0, 67);
-  beamGroup.add(
-    new T.Mesh(
-      beamGeo,
-      new T.MeshBasicMaterial({
-        color: "#fff0a6",
-        transparent: true,
-        opacity: 0.24,
-        side: T.DoubleSide,
-        depthWrite: false,
-      }),
-    ),
-  );
+  beamGroup.add(new T.Mesh(beamGeo, new T.MeshBasicMaterial({ color: "#fff0a6", transparent: true, opacity: 0.24, side: T.DoubleSide, depthWrite: false })));
   group.add(beamGroup);
 
-  // Inland coastal township blocks stretching across the eastern expanded land (X: 690..980, Z: -130..850)
-  if (expanded) {
-    for (const [x1, x2, z1, z2] of [
-      [190, 560, -110, 75],
-      [660, 950, -110, 80],
-      [720, 960, 120, 325],
-      [720, 960, 455, 610],
-      [660, 950, 650, 820],
-      [190, 580, 645, 820],
-    ]) {
-      const step = 36;
-      const nx = Math.max(1, Math.floor((x2 - x1) / step));
-      const nz = Math.max(1, Math.floor((z2 - z1) / step));
-      const u = (x2 - x1) / nx;
-      const v = (z2 - z1) / nz;
-      for (let a = 0; a < nx; a++) {
-        for (let b = 0; b < nz; b++) {
-          const x = x1 + (a + 0.5) * u;
-          const z = z1 + (b + 0.5) * v;
-          if (rand() < 0.28) {
-            plant(x, z, 0.92);
-            continue;
-          }
-          coastalBuilding(x, z, u - 8, v - 8, 10 + Math.floor(rand() * 3) * 4, -1, 0.55);
-        }
-      }
-    }
-    // Inland connector roads to the east & north/south
-    road([[666, 520], [975, 520]], 8, "#e3e4df", "#6c7578", "#f1ead0");
-    road([[577, -125], [577, 136]], 7, "#e3e4df", "#6c7578", "#f1ead0");
-    road([[480, 520], [480, 845]], 7, "#e3e4df", "#6c7578", "#f1ead0");
-    road([[340, -125], [340, 120]], 7, "#e3e4df", "#6c7578", "#f1ead0");
-    road([[240, 595], [240, 845]], 7, "#e3e4df", "#6c7578", "#f1ead0");
-    // Inland freight rail continuation north/south
-    for (let z = EXP_MIN_Z + 8; z < 113; z += 7) add(615, z, 0, 12, 2, 0.9, "#736b64");
-    for (let z = 607; z < EXP_MAX_Z - 8; z += 7) add(615, z, 0, 12, 2, 0.9, "#736b64");
-    add(612, -14, 0.85, 1, 254, 0.5, "#4d5254");
-    add(618, -14, 0.85, 1, 254, 0.5, "#4d5254");
-    add(612, 734, 0.85, 1, 254, 0.5, "#4d5254");
-    add(618, 734, 0.85, 1, 254, 0.5, "#4d5254");
-  }
-
-  // Exact core road graph matching fixed coordinates
+  // Core roads (exact graph!)
   for (const ps of [
     [[118, 260], [230, 260]],
     [[118, 520], [240, 520]],
@@ -671,53 +507,48 @@ function buildCoastal(_hero: boolean, expanded: boolean): ThemeBuildResult {
   const routes = Object.entries(paths).slice(0, -1);
   for (const [, ps] of routes) road(ps, 11, "#e3e4df", "#6c7578", "#f1ead0");
 
-  // Existing crossings across estuary (W1/W4/W6)
   for (const x of [360, 480, 577]) {
     const z = estuaryZ(x);
     for (let j = -1; j <= 1; j++) add(x, z + j * 21, -8, 13, 4, 8, "#8e9694");
     for (const dx of [-6, 6]) add(x + dx, z, 1, 1, 76, 1.45, "#e2dfd5");
   }
 
-  // Railway corridor (aligns with fixed Site B agency polygon)
-  for (let z = 113; z < 607; z += 5) add(615, z, 0, 12, 2, 0.9, "#736b64");
-  for (const x of [612, 618]) add(x, 360, 0.85, 1, 498, 0.5, "#4d5254");
-  for (let j = 0; j < 6; j++) {
-    add(615, 330 + j * 19, 1.4, 9, 17, 6, "#2c6480");
-    add(615, 330 + j * 19, 7.4, 9, 17, 1, "#dce6e8");
+  // Full railway line + animated freight train!
+  const railStart = expanded ? EXP_MIN_Z + 5 : 113;
+  const railEnd = expanded ? EXP_MAX_Z - 5 : 607;
+  for (let z = railStart; z < railEnd; z += 5) add(615, z, 0, 12, 2, 0.9, "#736b64");
+  for (const x of [612, 618]) add(x, centerZ, 0.85, 1, railEnd - railStart, 0.5, "#4d5254");
+  const trainGroup = new T.Group();
+  for (let j = 0; j < 7; j++) {
+    const car = new T.Mesh(
+      new T.BoxGeometry(8.8, 6.0, 16.5),
+      new T.MeshStandardMaterial({ color: j === 0 ? "#c44b38" : containerColors[j % containerColors.length] }),
+    );
+    car.position.set(0, 4.2, j * 18.5);
+    car.castShadow = true;
+    trainGroup.add(car);
   }
+  trainGroup.position.set(615, 0, 260);
+  group.add(trainGroup);
 
-  const meshes = flushBatches(
-    group,
-    [box, tree, round, spire, detailBox],
-    detailObjects,
-  );
+  const meshes = flushBatches(group, [box, tree, round, spire, detailBox], detailObjects);
   const tintTargets = meshes.filter((m) => m.batch === box);
 
   return {
     group,
     tintTargets,
-    waterMeshes: [
-      {
-        mesh: waterways,
-        baseY: -6,
-        amp: 0.9,
-        freq: 0.0022,
-        bobAmp: 0.45,
-        bobFreq: 0.0024,
-      },
-    ],
+    waterMeshes: [{ mesh: waterways, baseY: -6, amp: 0.9, freq: 0.0022, bobAmp: 0.45, bobFreq: 0.0024 }],
     detailObjects,
     animate(tMs) {
+      const ts = tMs * 0.001;
       beamGroup.rotation.y = (tMs * 0.00085) % (Math.PI * 2);
+      const span = railEnd - railStart + 160;
+      trainGroup.position.z = railStart - 130 + ((ts * 54) % span);
       for (const v of movingVessels) {
-        const u = ((tMs * 0.001 * v.speed + v.offset) % 1 + 1) % 1;
+        const u = ((ts * v.speed + v.offset) % 1 + 1) % 1;
         const pos = v.curve.getPointAt(u);
         const dir = v.curve.getTangentAt(u);
-        v.group.position.set(
-          pos.x,
-          pos.y + Math.sin(tMs * 0.003 + v.offset * 10) * 0.35,
-          pos.z,
-        );
+        v.group.position.set(pos.x, pos.y + Math.sin(ts * 3 + v.offset * 10) * 0.35, pos.z);
         v.group.rotation.y = Math.atan2(dir.x, dir.z);
       }
     },

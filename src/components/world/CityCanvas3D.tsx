@@ -296,7 +296,7 @@ function start(el: HTMLDivElement, initialProps: Props) {
       centers[+key[1] - 1] ??
       [390, 360];
     target.set(pt[0], 0, pt[1]);
-    zoom = key === "City" ? (currentProps.expanded ? 0.62 : 1) : 1.94;
+    zoom = key === "City" ? (currentProps.expanded ? 0.68 : 1) : 1.94;
     flight = true;
     if (instant) {
       controls.target.copy(target);
@@ -466,9 +466,9 @@ function start(el: HTMLDivElement, initialProps: Props) {
     controls.update();
     cam.updateMatrixWorld();
 
-    // LOD: hide micro-detail objects when zoomed far out
+    // LOD: keep architectural windows/trims crisp at overview zoom; hide only when zoomed far out
     if (activeBuild && activeBuild.detailObjects.length > 0) {
-      const showDetail = cam.zoom >= (currentProps.expanded ? 0.5 : 0.75);
+      const showDetail = cam.zoom >= (currentProps.expanded ? 0.36 : 0.7);
       for (const obj of activeBuild.detailObjects) {
         if (obj.visible !== showDetail) obj.visible = showDetail;
       }
