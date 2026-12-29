@@ -11,6 +11,8 @@ import { PRESET_POLICIES as P } from "@/lib/engine/simulate";
 import Brand from "@/components/Brand";
 import { World } from "@/components/world/World";
 import ChoroplethMinimap from "@/components/world/ChoroplethMinimap";
+import ThemeSelector from "@/components/world/ThemeSelector";
+import { THEME_META } from "@/components/world/themes";
 import LeftControlRail from "@/components/cockpit/LeftControlRail";
 import GuardrailPanel from "@/components/cockpit/GuardrailPanel";
 import TemporalPainPoints from "@/components/cockpit/TemporalPainPoints";
@@ -60,7 +62,8 @@ const beats = [
 function Cockpit() {
   const [beat, B] = useState(0),
     intro = beat < beats.length;
-  const { snap, camera, set, mode, year, now, drawer, audit } = useCity();
+  const { snap, camera, set, mode, year, now, drawer, audit, theme } = useCity();
+  const themeMeta = THEME_META[theme];
   useEffect(() => {
     if (!intro) return;
     const t = setTimeout(() => B(beat + 1), beat === 4 ? 6500 : 4100);
@@ -161,14 +164,23 @@ function Cockpit() {
         <div className="fine">{disclaimer}</div>
         <div className="stage">
           {!intro && <LeftControlRail />}
-          <section className="viewport">
+          <section
+            className="viewport"
+            style={{
+              background: `radial-gradient(ellipse at center, ${themeMeta.palette.bgRadial}, transparent 75%), radial-gradient(${themeMeta.palette.bgDot} 0.7px, transparent 1px) 0 0/17px 17px`,
+            }}
+          >
             <World
               snap={beat < 5 ? opening : snap}
               camera={intro ? beats[beat][3] : camera}
+              theme={theme}
             />
             {intro ? (
               <article className="card caption">
-                <small>Chapter {beats[beat][0]} / 04</small>
+                <div className="caption-top">
+                  <small>Chapter {beats[beat][0]} / 04</small>
+                  <ThemeSelector compact />
+                </div>
                 <h2>{beats[beat][1]}</h2>
                 <p>{beats[beat][2]}</p>
                 <button onClick={() => B(beat + 1)}>Continue →</button>
@@ -176,8 +188,9 @@ function Cockpit() {
             ) : (
               <>
                 <div className="maptitle">
-                  Malwa-Nagar <small> · Year {year}</small>
+                  Malwa-Nagar <small> · Year {year} · {themeMeta.name}</small>
                 </div>
+                <ThemeSelector />
                 <span
                   className={
                     "gate " +

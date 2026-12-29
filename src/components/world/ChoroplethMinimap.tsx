@@ -1,11 +1,13 @@
 import { useCity } from "../CityProvider";
 import { centers, color, paths } from "./plan";
+import { THEME_META } from "./themes";
 export default function ChoroplethMinimap() {
-  const { snap, lens, set } = useCity();
+  const { snap, lens, theme, set } = useCity();
+  const meta = THEME_META[theme];
   return (
     <div className="lens card">
       <div>
-        <small>Spatial lens</small>
+        <small>Spatial lens · {meta.name}</small>
         <div className="row">
           {(["traffic", "youth", "flood", "tax", "sentiment"] as const).map(
             (l) => (
@@ -26,19 +28,39 @@ export default function ChoroplethMinimap() {
         </div>
       </div>
       <svg viewBox="90 60 620 570" width="85" aria-label="Ward risk map">
-        <path
-          d="M90 370 Q260 430 420 390 T720 390"
-          fill="none"
-          stroke="#afd4d5"
-          strokeWidth="48"
+        <rect
+          x="90"
+          y="60"
+          width="620"
+          height="570"
+          rx="18"
+          fill={meta.palette.land}
+          opacity="0.45"
         />
+        <path
+          d={meta.minimapWaterPath}
+          fill="none"
+          stroke={meta.palette.waterStroke}
+          strokeWidth={meta.minimapWaterWidth}
+        />
+        {meta.minimapExtras?.map((ex, idx) => (
+          <path
+            key={idx}
+            d={ex.d}
+            fill={ex.fill ?? "none"}
+            stroke={ex.stroke ?? "none"}
+            strokeWidth={ex.strokeWidth}
+            strokeLinecap="round"
+            opacity={ex.opacity ?? 1}
+          />
+        ))}
         {Object.entries(paths).map(([id, ps]) =>
           id === "e_w3_w2" && snap.bridges.siteA !== "active" ? null : (
             <polyline
               key={id}
               points={ps.join(" ")}
               fill="none"
-              stroke="#9c9b8b"
+              stroke={meta.palette.road}
               strokeWidth="11"
             />
           ),

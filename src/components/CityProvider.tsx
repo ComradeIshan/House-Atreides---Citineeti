@@ -20,6 +20,7 @@ import type {
   ShockEvent,
   ChoroplethLens,
 } from "@/lib/engine/types";
+import type { ThemeId } from "./world/themes/types";
 export const money = (x: number) =>
   "₹" +
   x.toLocaleString("en-IN", {
@@ -41,6 +42,7 @@ type Config = {
   shock: ShockEvent;
   playing: boolean;
   drawer: string;
+  theme: ThemeId;
 };
 const initial: Config = {
   mode: "sandbox",
@@ -51,6 +53,7 @@ const initial: Config = {
   shock: {},
   playing: false,
   drawer: "",
+  theme: "city",
 };
 function useModel() {
   const [s, set] = useReducer(
