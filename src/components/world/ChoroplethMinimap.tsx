@@ -37,12 +37,14 @@ export default function ChoroplethMinimap() {
           fill={meta.palette.land}
           opacity="0.45"
         />
-        <path
-          d={meta.minimapWaterPath}
-          fill="none"
-          stroke={meta.palette.waterStroke}
-          strokeWidth={meta.minimapWaterWidth}
-        />
+        {meta.minimapWaterWidth > 0 && (
+          <path
+            d={meta.minimapWaterPath}
+            fill="none"
+            stroke={meta.palette.waterStroke}
+            strokeWidth={meta.minimapWaterWidth}
+          />
+        )}
         {meta.minimapExtras?.map((ex, idx) => (
           <path
             key={idx}

@@ -1,27 +1,47 @@
 import * as T from "three";
 import { centers, paths, river, type Pt } from "../plan";
 import { createBuilder } from "./helpers";
-import { buildOuterRing, EXP_CENTER_X, EXP_DEPTH, EXP_WIDTH } from "./surround";
+import {
+  EXP_CENTER_X,
+  EXP_CENTER_Z,
+  EXP_DEPTH,
+  EXP_MAX_X,
+  EXP_MAX_Z,
+  EXP_MIN_X,
+  EXP_MIN_Z,
+  EXP_WIDTH,
+} from "./surround";
 import type { ThemeBuildResult, ThemeConfig, ThemeMeta } from "./types";
 
 const stoneWall = ["#dcd5c9", "#cfc6b6", "#e6dfd2", "#c8bfb0", "#b8afa0"];
 const timberRoof = ["#4f5d61", "#6c4b39", "#5c676b", "#824933", "#3f4e4d"];
-const pineColors = ["#2e523a", "#3a6342", "#264733", "#46704b", "#355c3e"];
+const pineColors = ["#2b5238", "#386342", "#244532", "#45704a", "#335c3d"];
 const orchardLeaf = ["#6c9142", "#87a34d", "#a6ad54", "#c96f53", "#799b48"];
 
+/** Lake/stream centerline: aligns with river(x) so Site A cleanly bridges the narrow lake neck */
 export function gorgeZ(x: number) {
   return river(x);
 }
 
-export function gorgeHalfWidth() {
-  return 29;
+/** Wide scenic ALPINE LAKE in the valley center, narrowing east into a gentle mountain stream */
+export function gorgeHalfWidth(x: number) {
+  if (x >= 265 && x <= 465) {
+    // Broad glacial lake oval between W1, W3, and W4!
+    const u = (x - 365) / 100;
+    return 36 + Math.max(0, 1 - u * u) * 34;
+  }
+  if (x < 210) {
+    // Lake western cove fed by cliff waterfalls
+    return 44;
+  }
+  return 26;
 }
 
 export const mountainMeta: ThemeMeta = {
   id: "mountain",
   name: "Mountain",
-  subtitle: "Gorge River · Hydro & Pine Peaks",
-  waterBody: "Gorge River",
+  subtitle: "4-Side Peaks · Central Alpine Lake",
+  waterBody: "Alpine Lake & Stream",
   wardNames: [
     "Hill Bazaar",
     "Mine & Hydro",
@@ -31,32 +51,43 @@ export const mountainMeta: ThemeMeta = {
     "Inns & Springs",
   ],
   palette: {
-    land: "#899e74",
-    water: "#2d7ca3",
-    waterStroke: "#79b9d6",
+    land: "#81996c",
+    water: "#2c82ab",
+    waterStroke: "#72badb",
     road: "#7d7c75",
     flood: "#3b92c4",
-    bgRadial: "#f0f5f2",
-    bgDot: "#c2cfc8",
-    accent: "#2e4f3b",
-    sunColor: 0xfff5e8,
-    sunIntensity: 2.55,
-    hemiSky: 0xebf2f7,
-    hemiGround: 0x6f7a70,
-    hemiIntensity: 1.85,
+    bgRadial: "#edf4f1",
+    bgDot: "#bac9c2",
+    accent: "#284d38",
+    sunColor: 0xfff6ea,
+    sunIntensity: 2.6,
+    hemiSky: 0xe6f1f7,
+    hemiGround: 0x677368,
+    hemiIntensity: 1.88,
     rainColor: "#639ec9",
     bridgeDeck: "#595e5c",
     bridgeRail: "#d9ccb4",
     bridgePier: "#7f7e78",
   },
-  minimapWaterPath: "M90 370 Q260 430 420 390 T720 390",
-  minimapWaterWidth: 42,
+  // Shows perimeter mountain ridge triangles framing a WIDE central alpine lake!
+  minimapWaterPath: "M90 385 Q180 355 280 365 Q365 315 465 365 Q580 390 710 385",
+  minimapWaterWidth: 0,
   minimapExtras: [
-    // Decorative ridge contours
-    { d: "M105 130 L180 112 L250 128", stroke: "#5d6963", strokeWidth: 9, opacity: 0.7 },
-    { d: "M520 122 L605 104 L685 130", stroke: "#5d6963", strokeWidth: 10, opacity: 0.7 },
-    { d: "M480 585 L590 568 L680 595", stroke: "#5d6963", strokeWidth: 9, opacity: 0.7 },
-    // Hot springs pool near W6
+    // Perimeter mountain range bands on all 4 sides
+    { d: "M90 60 L710 60 L710 112 L590 92 L460 120 L320 90 L190 118 L90 105 Z", fill: "#5f6e67", stroke: "#46544e", strokeWidth: 3 },
+    { d: "M90 60 L132 60 L122 280 L145 450 L128 630 L90 630 Z", fill: "#697870", stroke: "#4b5952", strokeWidth: 2 },
+    { d: "M668 60 L710 60 L710 630 L674 630 L682 390 L666 190 Z", fill: "#63726b", stroke: "#46544e", strokeWidth: 2 },
+    { d: "M90 630 L710 630 L710 595 L560 608 L400 588 L220 605 L90 592 Z", fill: "#6e7d74", opacity: 0.78 },
+    // Snow caps along northern ridge
+    { d: "M190 62 L212 88 L168 88 Z M370 62 L396 90 L344 90 Z M555 62 L582 92 L528 92 Z", fill: "#eef4f5" },
+    // Central Alpine Lake oval + outlet stream
+    {
+      d: "M100 368 Q170 345 248 366 Q365 322 478 366 Q585 384 710 382 L710 408 Q585 408 478 424 Q365 458 248 418 Q170 436 100 412 Z",
+      fill: "#5caed4",
+      stroke: "#2d7ca3",
+      strokeWidth: 4,
+    },
+    // Hot spring pool near W6
     { d: "M536 226 L536 226.2", stroke: "#54cbd4", strokeWidth: 22 },
   ],
   labelAnchors: [
@@ -100,11 +131,20 @@ function buildMountain(_hero: boolean, expanded: boolean): ThemeBuildResult {
   } = createBuilder(73);
   const detailObjects: T.Object3D[] = [];
 
+  const minX = expanded ? EXP_MIN_X : 90;
+  const maxX = expanded ? EXP_MAX_X : 690;
+  const minZ = expanded ? EXP_MIN_Z : 110;
+  const maxZ = expanded ? EXP_MAX_Z : 610;
+  const width = maxX - minX;
+  const depth = maxZ - minZ;
+  const centerX = expanded ? EXP_CENTER_X : 390;
+  const centerZ = expanded ? EXP_CENTER_Z : 360;
+
   function pine(x: number, z: number, k = 1, baseY = 0) {
-    const h = (11 + rand() * 11) * k;
-    add(x, z, baseY, 1.4 * k, 1.4 * k, h * 0.35, "#5c4534", round);
-    add(x, z, baseY + h * 0.22, h * 0.52, h * 0.52, h * 0.48, pick(pineColors), spire);
-    add(x, z, baseY + h * 0.48, h * 0.38, h * 0.38, h * 0.44, pick(pineColors), spire);
+    const h = (12 + rand() * 12) * k;
+    add(x, z, baseY, 1.5 * k, 1.5 * k, h * 0.34, "#5c4534", round);
+    add(x, z, baseY + h * 0.22, h * 0.54, h * 0.54, h * 0.48, pick(pineColors), spire);
+    add(x, z, baseY + h * 0.48, h * 0.38, h * 0.38, h * 0.46, pick(pineColors), spire);
   }
 
   function orchardTree(x: number, z: number, k = 1) {
@@ -113,78 +153,202 @@ function buildMountain(_hero: boolean, expanded: boolean): ThemeBuildResult {
     add(x, z, h * 0.35, h * 0.68, h * 0.68, h * 0.62, pick(orchardLeaf), tree, rand() * 3);
   }
 
-  function peak(x: number, z: number, radius: number, height: number) {
-    add(x, z, -2, radius * 1.15, radius * 1.15, height * 0.48, "#6a756f", spire, rand() * 0.8);
-    add(x, z, height * 0.4, radius * 0.72, radius * 0.72, height * 0.42, "#7d8882", spire, rand() * 0.8);
-    // Snow cap
-    add(x, z, height * 0.72, radius * 0.44, radius * 0.44, height * 0.3, "#eef3f5", spire, rand() * 0.8);
+  function mountainPeak(x: number, z: number, radius: number, height: number, baseY = -2) {
+    const rot = rand() * 1.1;
+    // Lower forested foothill skirt
+    add(x, z, baseY, radius * 1.65, radius * 1.65, height * 0.38, "#4c6649", spire, rot);
+    // Mid rocky granite mass
+    add(x, z, baseY + height * 0.24, radius * 1.22, radius * 1.22, height * 0.46, "#697570", spire, rot + 0.35);
+    add(x, z, baseY + height * 0.5, radius * 0.88, radius * 0.88, height * 0.36, "#7e8a84", spire, rot + 0.15);
+    // Snow-dusted jagged summit
+    add(x, z, baseY + height * 0.72, radius * 0.54, radius * 0.54, height * 0.3, "#eef4f6", spire, rot + 0.15);
   }
 
   function chalet(x: number, z: number, w: number, d: number, h: number, ward: number, baseY = 0) {
-    add(x, z, baseY, w, d, h * 0.45, pick(["#b5ac9d", "#a69e8e"]), box, 0, ward);
-    add(x, z, baseY + h * 0.45, w - 0.3, d - 0.3, h * 0.55, pick(stoneWall), box, 0, ward);
-    add(x, z, baseY + h, w + 1.4, d + 1.4, 1.0, pick(timberRoof));
-    add(x, z, baseY + h + 0.9, w + 1.0, d + 1.0, 5.2, pick(timberRoof), spire);
+    add(x, z, baseY, w, d, h * 0.42, pick(["#b5ac9d", "#a69e8e"]), box, 0, ward);
+    add(x, z, baseY + h * 0.42, w - 0.3, d - 0.3, h * 0.58, pick(stoneWall), box, 0, ward);
+    add(x, z, baseY + h, w + 1.6, d + 1.6, 1.0, pick(timberRoof));
+    add(x, z, baseY + h + 0.9, w + 1.2, d + 1.2, 5.5, pick(timberRoof), spire);
     for (let y = 3; y < h - 1; y += 4.5) {
       add(x, z + d / 2, baseY + y, w * 0.45, 0.3, 2.0, "#4f4338", detailBox);
     }
   }
 
-  // Deep alpine granite plinth & gorge river bed
-  add(390, 360, -32, 600, 500, 20, "#5e635f");
-  add(390, 360, -14, 600, 500, 6.5, "#1f5a78");
+  // Deep alpine granite base & lake bed
+  add(centerX, centerZ, -34, width, depth, 20, "#505754");
+  add(centerX, centerZ, -14.5, width, depth, 7.0, "#195270");
 
-  // Carved rocky gorge walls and highland banks
-  for (let x = 92.5; x < 690; x += 5) {
-    const z = gorgeZ(x);
-    const hw = gorgeHalfWidth();
-    const b = z - hw;
-    const d = z + hw;
-    add(x, (110 + b) / 2, -13, 5, Math.max(4, b - 110), 13, "#8f9e73");
-    add(x, (610 + d) / 2, -13, 5, Math.max(4, 610 - d), 13, "#8f9e73");
-    // Stepped rock gorge cliffs
-    for (const side of [-1, 1]) {
-      for (let j = 0; j < 3; j++) {
-        add(x, z + side * (hw - 3 + j * 3), -12, 5, 4, 9 + j * 1.4, j === 0 ? "#6a6e6a" : "#80827a");
-      }
-      if (rand() < 0.32) pine(x, z + side * (hw + 8), 0.72);
+  // Full alpine water layer (wide lake in valley center + outlet stream east!)
+  const waterways = new T.Mesh(
+    new T.PlaneGeometry(width, depth * 0.48, 72, 24).rotateX(-Math.PI / 2),
+    new T.MeshStandardMaterial({
+      color: "#2c82ab",
+      roughness: 0.22,
+      metalness: 0.08,
+      transparent: true,
+      opacity: 0.85,
+    }),
+  );
+  waterways.position.set(centerX, -6.8, 390);
+  group.add(waterways);
+
+  // Carve valley meadow basin around the WIDE CENTRAL ALPINE LAKE
+  const stepX = expanded ? 12 : 6;
+  for (let x = minX + stepX / 2; x < maxX; x += stepX) {
+    const cz = gorgeZ(x);
+    const hw = gorgeHalfWidth(x);
+    const nEdge = cz - hw;
+    const sEdge = cz + hw;
+
+    if (nEdge > minZ + 4) {
+      add(x, (minZ + nEdge) / 2, -13, stepX + 0.4, nEdge - minZ, 13, "#879e6e");
     }
-    // White-water rapids foam streaks
-    if (rand() < 0.75) {
-      add(x, z + (rand() - 0.5) * 30, -6.9, rand() * 9 + 2, 0.9, 0.35, "#d8f2fa");
+    if (maxZ > sEdge + 4) {
+      add(x, (maxZ + sEdge) / 2, -13, stepX + 0.4, maxZ - sEdge, 13, "#879e6e");
+    }
+    // Natural rocky boulder shoreline edging the central alpine lake
+    for (const side of [-1, 1]) {
+      add(x, cz + side * (hw - 2), -10, stepX + 0.4, 7, 10.6, "#7b8078");
+      if (rand() < 0.42) {
+        add(x, cz + side * (hw + 2), -1.5, 6, 6, 4.2, "#8c9189", tree, rand());
+      }
+      if (rand() < 0.35 && Math.abs(x - 250) > 25 && Math.abs(x - 360) > 22 && Math.abs(x - 480) > 22) {
+        pine(x, cz + side * (hw + 12), 0.82);
+      }
+    }
+    // Gentle lake shimmer streaks
+    if (rand() < 0.6) {
+      add(x, cz + (rand() - 0.5) * hw * 1.1, -6.6, rand() * 14 + 3, 1.0, 0.3, "#cceef7");
     }
   }
 
-  // Gorge river animated surface
-  const waterways = new T.Mesh(
-    new T.PlaneGeometry(expanded ? EXP_WIDTH : 600, expanded ? 220 : 128, expanded ? 120 : 100, 10).rotateX(-Math.PI / 2),
-    new T.MeshStandardMaterial({
-      color: "#2d7ca3",
-      roughness: 0.25,
-      metalness: 0.06,
-      transparent: true,
-      opacity: 0.84,
-    }),
-  );
-  waterways.position.set(EXP_CENTER_X, -7, 389);
-  group.add(waterways);
+  // Stepped TERRACED MOUNTAIN RANGES wrapping ALL 4 SIDES!
+  // Tallest dramatic peaks on North, West & East-back; lower scenic foothills on South/SE so camera sightline stays WIDE OPEN!
+  if (expanded) {
+    // 1. NORTH WALL (colossal snow-capped range across the horizon!)
+    const northPeaks: [number, number, number, number][] = [
+      [-150, -85, 115, 195],
+      [15, -90, 105, 180],
+      [175, -95, 110, 205],
+      [345, -92, 98, 175],
+      [515, -95, 118, 215],
+      [685, -88, 122, 225],
+      [865, -82, 130, 240],
+    ];
+    for (const [px, pz, r, h] of northPeaks) mountainPeak(px, pz, r, h);
 
-  // Ward lots at exact fixed locations
+    // 2. WEST WALL (high ridges rising directly behind W2/W3/W5!)
+    const westPeaks: [number, number, number, number][] = [
+      [-140, 80, 102, 170],
+      [-145, 240, 96, 158],
+      [-150, 560, 100, 165],
+      [-130, 740, 105, 152],
+    ];
+    for (const [px, pz, r, h] of westPeaks) mountainPeak(px, pz, r, h);
+
+    // 3. EAST WALL (dramatic ridge framing the outlet stream!)
+    const eastPeaks: [number, number, number, number][] = [
+      [910, 90, 110, 185],
+      [920, 250, 98, 158],
+      [925, 575, 102, 148],
+      [895, 755, 95, 130],
+    ];
+    for (const [px, pz, r, h] of eastPeaks) mountainPeak(px, pz, r, h);
+
+    // 4. SOUTH / SW RIM (scenic lower foothills so default SE camera peeks cleanly over into the valley!)
+    const southPeaks: [number, number, number, number][] = [
+      [35, 795, 84, 92],
+      [215, 815, 70, 68],
+      [420, 822, 65, 58],
+      [695, 812, 74, 72],
+    ];
+    for (const [px, pz, r, h] of southPeaks) mountainPeak(px, pz, r, h);
+
+    // Animated CASCADING WATERFALL tumbling off the western mountain wall into the central lake!
+    const wfX = -62;
+    const wfZ = 390;
+    add(wfX - 28, wfZ, -4, 48, 74, 88, "#6a7570");
+    add(wfX - 4, wfZ, -6, 10, 32, 86, "#5bc3e3");
+    const splashGroup = new T.Group();
+    const foamMat = new T.MeshBasicMaterial({ color: "#eaf9ff", transparent: true, opacity: 0.72 });
+    const droplets = Array.from({ length: 12 }, (_, i) => {
+      const m = new T.Mesh(new T.BoxGeometry(4, 10, 5), foamMat);
+      m.position.set(wfX + 2 + (i % 3) * 2, (i * 7) % 78, wfZ - 11 + (i % 4) * 7.5);
+      splashGroup.add(m);
+      return m;
+    });
+    group.add(splashGroup);
+
+    // Store animated refs on closure
+    (group.userData as { droplets?: T.Mesh[] }).droplets = droplets;
+
+    // Dense alpine pine forest blanketing ALL surrounding foothills!
+    for (let i = 0; i < 240; i++) {
+      const px = minX + 25 + rand() * (width - 50);
+      const pz = minZ + 25 + rand() * (depth - 50);
+      const insideCore = px > 80 && px < 700 && pz > 100 && pz < 620;
+      if (insideCore) continue;
+      if (Math.abs(pz - gorgeZ(px)) < gorgeHalfWidth(px) + 26) continue;
+      pine(px, pz, 0.95 + rand() * 0.7);
+    }
+
+    // Mountain hillside hamlet chalets perched along terraced slopes outside core!
+    for (const [x1, x2, z1, z2, elev] of [
+      [120, 310, -25, 65, 10],
+      [420, 620, -20, 70, 12],
+      [715, 845, 145, 315, 8],
+      [715, 845, 455, 600, 7],
+      [120, 290, 655, 745, 6],
+      [490, 640, 655, 740, 6],
+    ]) {
+      add((x1 + x2) / 2, (z1 + z2) / 2, 0, x2 - x1, z2 - z1, elev, "#7b8f62");
+      for (let x = x1 + 24; x < x2 - 18; x += 38) {
+        for (let z = z1 + 24; z < z2 - 18; z += 36) {
+          if (rand() < 0.38) {
+            pine(x, z, 0.85, elev);
+          } else {
+            chalet(x, z, 18, 16, 10 + Math.floor(rand() * 2) * 4, -1, elev);
+          }
+        }
+      }
+    }
+
+    // Winding mountain pass approach roads curving down from the passes!
+    road([[-40, 260], [20, 240], [55, 275], [99, 260]], 6.5, "#9c988c", "#666762", "#e3d9b5");
+    road([[666, 520], [740, 500], [790, 540], [860, 515]], 6.5, "#9c988c", "#666762", "#e3d9b5");
+    road([[577, 136], [565, 70], [595, 15], [570, -40]], 6.5, "#9c988c", "#666762", "#e3d9b5");
+    road([[480, 595], [495, 675], [465, 740], [485, 810]], 6.5, "#9c988c", "#666762", "#e3d9b5");
+  } else {
+    // Compact mode perimeter peaks on all 4 sides
+    for (const [px, pz, r, h] of [
+      [120, 118, 44, 68],
+      [310, 112, 40, 60],
+      [510, 114, 48, 76],
+      [662, 118, 48, 82],
+      [674, 285, 42, 62],
+      [674, 545, 44, 58],
+      [100, 595, 40, 52],
+      [102, 240, 38, 56],
+      [455, 604, 34, 38],
+    ]) {
+      mountainPeak(px, pz, r, h);
+    }
+  }
+
+  // Ward lots at exact fixed locations (trimmed slightly north of wide lake oval so lake shines!)
   const lots: [number, number, number, number, number][] = [
     [106, 275, 122, 151, 4],
     [110, 216, 176, 211, 4],
     [268, 325, 179, 219, 4],
     [106, 215, 229, 318, 1],
-    [110, 208, 327, 343, 1],
-    [270, 311, 285, 347, 1],
+    [270, 311, 285, 326, 1],
     [358, 472, 180, 249, 0],
-    [360, 469, 266, 329, 0],
-    [373, 461, 354, 374, 0],
+    [360, 469, 266, 316, 0],
     [502, 556, 279, 334, 5],
     [586, 647, 228, 319, 5],
     [363, 474, 120, 152, 5],
     [576, 655, 127, 205, 5],
-    [109, 218, 450, 505, 2],
+    [109, 218, 452, 505, 2],
     [115, 221, 535, 586, 2],
     [260, 339, 537, 590, 2],
     [382, 460, 543, 592, 3],
@@ -220,15 +384,13 @@ function buildMountain(_hero: boolean, expanded: boolean): ThemeBuildResult {
           continue;
         }
         if (i === 1) {
-          // Machinery workshops & quarry buildings
           add(x, z, 0, u - 4, v - 5, 13, "#cfc9bd", box, 0, 1);
           add(x, z, 13, u - 2, v - 3, 4, "#59686e", spire);
         } else if (i === 2) {
-          // Orchard mandi storage sheds
           add(x, z, 0, u - 3.5, v - 5, 8.5, "#e3d6bc", box, 0, 2);
           add(x, z, 8.5, u - 1.5, v - 3, 4.2, pick(["#8e5237", "#5c7048"]), spire);
         } else {
-          const elev = i === 5 ? 2.2 : i === 0 ? 1.0 : 0;
+          const elev = i === 5 ? 2.4 : i === 0 ? 1.2 : 0;
           if (elev > 0) add(x, z, 0, u - 1.5, v - 1.5, elev, "#8a857a");
           chalet(
             x,
@@ -244,27 +406,25 @@ function buildMountain(_hero: boolean, expanded: boolean): ThemeBuildResult {
     }
   }
 
-  // W2 Open-cut mine terraces + conveyor & Hydroelectric powerhouse
+  // W2 Open-cut mine terraces + Hydro powerhouse overlooking the lake
   for (let j = 0; j < 4; j++) {
     add(142, 260, j * 5.2, 46 - j * 7, 36 - j * 6, 5.2, j % 2 === 0 ? "#8a7866" : "#6f6257");
   }
-  add(175, 290, 2, 6, 48, 3.2, "#595e61", box, 0.25); // ore conveyor
-  // Hydro powerhouse beside gorge bank
-  add(186, 344, -2, 28, 18, 16, "#d4d0c5");
-  add(186, 344, 14, 30, 20, 4, "#3b5f73", spire);
+  add(186, 338, -2, 28, 18, 16, "#d4d0c5");
+  add(186, 338, 14, 30, 20, 4, "#3b5f73", spire);
   for (const dx of [-6, 0, 6]) {
-    add(186 + dx, 330, 2, 3.2, 22, 3.2, "#465a66", round, 0, -1, 0.45);
+    add(186 + dx, 324, 2, 3.2, 22, 3.2, "#465a66", round, 0, -1, 0.45);
   }
-  add(186, 355, -6.5, 24, 9, 2.2, "#bfe8f5"); // turbine tailrace foam
+  add(186, 350, -6.4, 26, 9, 2.2, "#bfe8f5");
 
-  // W1 Hill bazaar gate
+  // W1 Hill Bazaar gate
   for (const x of [396, 416, 436]) {
     const h = x === 416 ? 32 : 24;
     add(x, 256, 0, 18, 13, h, "#cfb292");
     add(x, 256, h, 19, 15, 7, "#634131", spire);
   }
 
-  // W4 Polytechnic & University stone courtyard
+  // W4 Polytechnic courtyard
   add(426, 486, 0, 82, 57, 0.6, "#7b9464");
   for (const x of [394, 458]) chalet(x, 485, 14, 50, 14, 3);
   chalet(426, 466, 51, 16, 17, 3);
@@ -290,37 +450,7 @@ function buildMountain(_hero: boolean, expanded: boolean): ThemeBuildResult {
   });
   group.add(steamGroup);
 
-  // Perimeter alpine peaks & dense pine forest belt
-  for (const [px, pz, r, h] of [
-    [125, 118, 42, 58],
-    [320, 115, 36, 48],
-    [520, 115, 48, 66],
-    [662, 118, 46, 72],
-    [672, 290, 38, 52],
-    [672, 540, 44, 62],
-    [102, 595, 38, 50],
-    [455, 602, 34, 44],
-  ]) {
-    peak(px, pz, r, h);
-  }
-  for (let x = 105; x < 675; x += 14) {
-    pine(x, 602, 0.95);
-    if (x > 365) pine(x, 116, 0.92);
-  }
-  for (let z = 130; z < 590; z += 15) {
-    if (Math.abs(z - gorgeZ(675)) > 40) pine(674, z, 0.9);
-    if (Math.abs(z - gorgeZ(98)) > 40) pine(100, z, 0.88);
-  }
-
-  // Winding decorative mountain switchback roads
-  const switchbacks: Pt[][] = [
-    [[545, 200], [568, 178], [538, 158], [572, 140], [608, 130]],
-    [[118, 470], [148, 452], [118, 434], [156, 426]],
-    [[370, 560], [340, 580], [385, 595], [430, 580]],
-  ];
-  for (const sw of switchbacks) road(sw, 4.2, "#9c988c", "#6c6c67", "#d9d0b4");
-
-  // Core road graph matching fixed coordinates
+  // Exact core road graph matching fixed coordinates
   for (const ps of [
     [[99, 260], [230, 260]],
     [[100, 520], [240, 520]],
@@ -337,11 +467,12 @@ function buildMountain(_hero: boolean, expanded: boolean): ThemeBuildResult {
   const routes = Object.entries(paths).slice(0, -1);
   for (const [, ps] of routes) road(ps, 11, "#b8b0a0", "#656662", "#e8dfb9");
 
-  // Gorge river stone arch bridges on existing routes
+  // Stone arch bridges across the lake narrows & outlet stream
   for (const x of [360, 480, 577]) {
     const z = gorgeZ(x);
-    for (let j = -1; j <= 1; j++) add(x, z + j * 18, -9, 13, 4, 9, "#7d7a72");
-    for (const dx of [-6, 6]) add(x + dx, z, 1, 1.2, 65, 1.8, "#c2b8a3");
+    const span = gorgeHalfWidth(x) * 2 + 8;
+    for (let j = -1; j <= 1; j++) add(x, z + j * (span * 0.3), -9, 13, 4.5, 9, "#7d7a72");
+    for (const dx of [-6, 6]) add(x + dx, z, 1, 1.2, span, 1.8, "#c2b8a3");
   }
 
   // Mountain railway corridor (aligns with fixed Site B agency polygon)
@@ -352,28 +483,13 @@ function buildMountain(_hero: boolean, expanded: boolean): ThemeBuildResult {
     add(615, 330 + j * 19, 7.4, 9, 17, 1, "#d9d4c5");
   }
 
-  if (expanded) {
-    buildOuterRing({
-      style: "mountain",
-      waterZ: gorgeZ,
-      waterHalfWidth: gorgeHalfWidth,
-      rand,
-      pick,
-      box,
-      round,
-      tree,
-      spire,
-      add,
-      road,
-    });
-  }
-
   const meshes = flushBatches(
     group,
     [box, tree, round, spire, detailBox],
     detailObjects,
   );
   const tintTargets = meshes.filter((m) => m.batch === box);
+  const droplets = (group.userData as { droplets?: T.Mesh[] }).droplets ?? [];
 
   return {
     group,
@@ -381,21 +497,25 @@ function buildMountain(_hero: boolean, expanded: boolean): ThemeBuildResult {
     waterMeshes: [
       {
         mesh: waterways,
-        baseY: -7,
-        amp: 0.78,
-        freq: 0.0028,
+        baseY: -6.8,
+        amp: 0.58,
+        freq: 0.0022,
         bobAmp: 0.25,
-        bobFreq: 0.0026,
+        bobFreq: 0.0024,
       },
     ],
     detailObjects,
-    animate(tMs) {
+    animate(tMs, dt) {
       puffs.forEach((p, i) => {
-        const cyc = ((tMs * 0.0005 + i * 0.17) % 1);
+        const cyc = (tMs * 0.0005 + i * 0.17) % 1;
         p.position.y = 4 + cyc * 18;
         const s = 0.7 + cyc * 0.8;
         p.scale.set(s, s * 0.7, s);
       });
+      for (const d of droplets) {
+        d.position.y -= dt * 52;
+        if (d.position.y < -4) d.position.y = 78;
+      }
     },
     rainBounds: [100, 680, 112, 604],
     floodBox: [250, 166, 257, 90, 2],

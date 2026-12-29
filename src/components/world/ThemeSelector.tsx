@@ -6,13 +6,19 @@ function ThemeThumb({ id }: { id: ThemeId }) {
   if (id === "coastal") {
     return (
       <svg viewBox="0 0 64 40" width="44" height="28" aria-hidden>
-        <rect width="64" height="40" rx="5" fill="#d6d4be" />
-        <path d="M0 15 Q20 26 42 20 T64 21 L64 31 Q42 28 20 33 L0 31 Z" fill="#337c96" />
-        <rect x="8" y="8" width="12" height="6" rx="1" fill="#c44b38" />
-        <rect x="24" y="6" width="8" height="8" rx="1" fill="#e8ecee" />
-        <rect x="52" y="13" width="4" height="19" fill="#b8bebd" />
-        <rect x="6" y="12" width="3" height="9" fill="#c84637" />
-        <circle cx="7.5" cy="11" r="2" fill="#f7e083" />
+        <rect width="64" height="40" rx="5" fill="#d5d3ba" />
+        {/* ~33% open sea on the left + shipping channel */}
+        <path
+          d="M0 0 L21 0 Q24 14 21 19 L64 19 L64 25 L21 25 Q24 31 20 40 L0 40 Z"
+          fill="#2f7e9e"
+        />
+        <rect x="6" y="7" width="8" height="3" rx="1" fill="#c44b38" />
+        <rect x="10" y="21" width="9" height="3" rx="1" fill="#f2f6f7" />
+        <rect x="8" y="31" width="7" height="3" rx="1" fill="#d49438" />
+        <rect x="25" y="10" width="8" height="6" rx="1" fill="#c44b38" />
+        <rect x="38" y="9" width="12" height="7" rx="1" fill="#e8ecee" />
+        <rect x="57" y="17" width="4" height="10" fill="#a8aeb0" />
+        <circle cx="19" cy="17" r="2.2" fill="#f7e083" stroke="#c84637" strokeWidth="1" />
       </svg>
     );
   }
@@ -20,12 +26,30 @@ function ThemeThumb({ id }: { id: ThemeId }) {
     return (
       <svg viewBox="0 0 64 40" width="44" height="28" aria-hidden>
         <rect width="64" height="40" rx="5" fill="#eedcb4" />
-        <path d="M0 19 Q24 26 44 21 T64 22 L64 31 Q42 29 22 33 L0 30 Z" fill="#3cb1c2" />
-        <path d="M0 18 Q24 24 44 19 T64 20" fill="none" stroke="#f7f1de" strokeWidth="2.5" />
-        <circle cx="15" cy="12" r="3" fill="#eb7554" />
-        <circle cx="25" cy="11" r="3" fill="#46a3a8" />
-        <rect x="44" y="8" width="12" height="7" rx="1" fill="#f7f3e8" />
-        <path d="M12 28 L52 28" stroke="#d8c094" strokeWidth="2" />
+        {/* Sweeping ocean corner on left/SW + turquoise lagoon */}
+        <path
+          d="M0 0 L15 0 Q14 14 20 19 L64 21 L64 25 L21 26 Q22 33 34 40 L0 40 Z"
+          fill="#33adc2"
+        />
+        {/* Golden sand curve */}
+        <path
+          d="M16 0 Q15 13 21 18 M22 27 Q23 33 35 40"
+          fill="none"
+          stroke="#f5dfb0"
+          strokeWidth="5"
+        />
+        {/* Palm green belt */}
+        <path
+          d="M21 0 Q20 12 26 17 M27 28 Q29 33 41 40"
+          fill="none"
+          stroke="#5ea352"
+          strokeWidth="3.5"
+        />
+        {/* Homes & resorts inland */}
+        <rect x="34" y="7" width="10" height="7" rx="1" fill="#fffaf0" />
+        <rect x="48" y="9" width="10" height="6" rx="1" fill="#ea7a57" />
+        <rect x="42" y="29" width="14" height="7" rx="1" fill="#2ba3a8" />
+        <circle cx="17" cy="28" r="2.5" fill="#eb6546" />
       </svg>
     );
   }
@@ -33,12 +57,21 @@ function ThemeThumb({ id }: { id: ThemeId }) {
     return (
       <svg viewBox="0 0 64 40" width="44" height="28" aria-hidden>
         <rect width="64" height="40" rx="5" fill="#7c966a" />
-        <polygon points="0,18 14,3 28,18" fill="#6f7a74" />
-        <polygon points="10,7 14,3 18,7" fill="#f0f4f5" />
-        <polygon points="36,19 52,2 64,16 64,19" fill="#5e6b66" />
-        <polygon points="48,6 52,2 56,6" fill="#f0f4f5" />
-        <path d="M0 23 Q22 28 42 22 T64 24 L64 31 Q42 28 22 34 L0 30 Z" fill="#3985a8" />
-        <polygon points="22,34 26,25 30,34" fill="#3a6342" />
+        {/* Snow-capped peaks ringing ALL sides */}
+        <polygon points="0,16 12,2 24,16" fill="#5e6b66" />
+        <polygon points="8,7 12,2 16,7" fill="#f0f4f5" />
+        <polygon points="18,15 32,1 46,15" fill="#6f7d76" />
+        <polygon points="27,6 32,1 37,6" fill="#f0f4f5" />
+        <polygon points="40,16 53,2 64,15 64,16" fill="#55635e" />
+        <polygon points="49,6 53,2 57,6" fill="#f0f4f5" />
+        {/* Side & lower foothills */}
+        <polygon points="0,40 0,18 11,40" fill="#4f5f59" />
+        <polygon points="64,40 53,40 64,18" fill="#4f5f59" />
+        {/* Central alpine lake */}
+        <ellipse cx="32" cy="24" rx="18" ry="6.5" fill="#3a92ba" stroke="#78c4e0" strokeWidth="1" />
+        <path d="M0 24 L15 24 M49 24 L64 24" stroke="#3a92ba" strokeWidth="3.5" />
+        <polygon points="17,37 21,29 25,37" fill="#2e523a" />
+        <polygon points="41,37 45,29 49,37" fill="#2e523a" />
       </svg>
     );
   }

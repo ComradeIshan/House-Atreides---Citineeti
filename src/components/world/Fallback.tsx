@@ -19,9 +19,19 @@ export default function Fallback({ snap: s, camera, theme = "city", expanded = f
     c.fillStyle = meta.palette.land;
     if (expanded) c.fillRect(-210, -140, 1200, 1000);
     else c.fillRect(90, 110, 600, 500);
-    c.fillStyle = meta.palette.waterStroke;
     const xStart = expanded ? -210 : 90;
     const xEnd = expanded ? 990 : 690;
+    c.fillStyle = meta.palette.waterStroke;
+    if (theme === "coastal") {
+      // ~33% open ocean on west + estuary
+      c.fillRect(xStart, expanded ? -140 : 110, expanded ? 320 : 85, expanded ? 1000 : 500);
+    } else if (theme === "beach") {
+      // Sweeping SW ocean corner + golden beach curve
+      c.fillRect(xStart, expanded ? -140 : 110, expanded ? 225 : 40, expanded ? 1000 : 500);
+      c.fillStyle = "#f5dfb0";
+      c.fillRect(expanded ? 15 : 120, expanded ? -140 : 110, expanded ? 85 : 32, expanded ? 1000 : 500);
+      c.fillStyle = meta.palette.waterStroke;
+    }
     for (let i = xStart; i < xEnd; i += 2) {
       const hw = meta.waterHalfWidth(i);
       c.fillRect(i, meta.waterZ(i) - hw, 2, hw * 2);
