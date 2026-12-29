@@ -74,6 +74,9 @@ function Cockpit() {
       <main id="world" className={intro ? "intro" : ""}>
         <header>
           <Brand />
+          <a href="/indore" style={{ whiteSpace: "nowrap", fontSize: 13 }}>
+            Indore ↗
+          </a>
           {intro ? (
             <button className="cta" onClick={() => B(6)}>
               Skip Intro →
