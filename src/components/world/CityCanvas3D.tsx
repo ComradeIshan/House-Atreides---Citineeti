@@ -2,8 +2,9 @@ import * as T from "three";
 import { OrbitControls } from "three/addons/controls/OrbitControls.js";
 import { useEffect, useRef, useState } from "react";
 import type { Props } from "./World";
-import { centers, paths, color, rain } from "./plan";
+import { color, rain } from "./plan";
 import { loadTheme, THEME_META, type ThemeBuildResult, type ThemeConfig, type ThemeId } from "./themes";
+import { getMapProfile, type MapId } from "@/data/maps";
 import { Minus, Plus, Scan } from "lucide-react";
 import Fallback from "./Fallback";
 
@@ -14,19 +15,22 @@ function disposeObjectTree(root: T.Object3D) {
     if (obj instanceof T.Mesh || obj instanceof T.Points || obj instanceof T.Line) {
       obj.geometry?.dispose();
       const mat = obj.material;
-      if (Array.isArray(mat)) {
-        mat.forEach((m) => {
-          m.dispose();
-        });
-      } else if (mat) {
-        mat.dispose();
-      }
-      if (obj instanceof T.InstancedMesh) {
-        obj.dispose();
-      }
+      if (Array.isArray(mat)) mat.forEach((m) => m.dispose());
+      else if (mat) mat.dispose();
+      if (obj instanceof T.InstancedMesh) obj.dispose();
     }
   });
 }
+
+type MovingRoute = {
+  id: string;
+  curve: T.CatmullRomCurve3;
+  track: T.Mesh;
+  cars: T.Group[];
+  progress: number;
+  a: boolean;
+  speed: number;
+};
 
 function start(el: HTMLDivElement, initialProps: Props) {
   const renderer = new T.WebGLRenderer({ antialias: true, alpha: true });
@@ -48,7 +52,7 @@ function start(el: HTMLDivElement, initialProps: Props) {
     top: 475,
     bottom: -475,
     near: 50,
-    far: 2200,
+    far: 2400,
   });
   sun.shadow.mapSize.set(2048, 2048);
   sun.shadow.bias = -0.00025;
@@ -60,12 +64,12 @@ function start(el: HTMLDivElement, initialProps: Props) {
   const debugExt = canvas
     .getContext("webgl2")
     ?.getExtension("WEBGL_debug_renderer_info");
-  const isSoftwareGl =
-    !!debugExt &&
+  if (
+    debugExt &&
     /swiftshader|llvmpipe/i.test(
       renderer.getContext().getParameter(debugExt.UNMASKED_RENDERER_WEBGL),
-    );
-  if (isSoftwareGl) {
+    )
+  ) {
     renderer.setPixelRatio(0.9);
     sun.shadow.mapSize.set(1024, 1024);
   }
@@ -90,11 +94,45 @@ function start(el: HTMLDivElement, initialProps: Props) {
   let activeThemeCfg: ThemeConfig | null = null;
   let activeBuild: ThemeBuildResult | null = null;
   let loadToken = 0;
+  let lastThemeKey = "";
 
-  // Shared dynamic overlay groups (bridge Site A, Site B clash, flood, rain, traffic)
-  const bridge = new T.Group();
-  const blocked = new T.Group();
-  scene.add(bridge, blocked);
+  // Dynamic overlay root rebuilt cleanly whenever the map profile changes
+  const overlayRoot = new T.Group();
+  scene.add(overlayRoot);
+  let bridge = new T.Group();
+  let constructionGroup = new T.Group();
+  let blocked = new T.Group();
+  let moving: MovingRoute[] = [];
+
+  const floodMat = new T.MeshStandardMaterial({
+    color: "#439ac5",
+    transparent: true,
+    opacity: 0.68,
+    roughness: 0.3,
+  });
+  const flood = new T.Mesh(new T.BoxGeometry(257, 1, 90), floodMat);
+  scene.add(flood);
+
+  const rainCount = 900;
+  const wet = new Float32Array(rainCount * 3);
+  function seedRain(bounds: [number, number, number, number]) {
+    const [x0, x1, z0, z1] = bounds;
+    for (let i = 0; i < wet.length; i += 3) {
+      wet[i] = x0 + Math.random() * (x1 - x0);
+      wet[i + 1] = Math.random() * 200;
+      wet[i + 2] = z0 + Math.random() * (z1 - z0);
+    }
+  }
+  seedRain([-180, 960, -120, 840]);
+  const rainMat = new T.PointsMaterial({ color: "#5a97c4", size: 2 });
+  const drops = new T.Points(
+    new T.BufferGeometry().setAttribute(
+      "position",
+      new T.BufferAttribute(wet, 3),
+    ),
+    rainMat,
+  );
+  scene.add(drops);
 
   function block(
     parent: T.Object3D,
@@ -120,158 +158,129 @@ function start(el: HTMLDivElement, initialProps: Props) {
     return m;
   }
 
-  const floodMat = new T.MeshStandardMaterial({
-    color: "#439ac5",
-    transparent: true,
-    opacity: 0.68,
-    roughness: 0.3,
-  });
-  const flood = new T.Mesh(new T.BoxGeometry(257, 1, 90), floodMat);
-  flood.position.set(250, 0, 166);
-  scene.add(flood);
-
-  const rainCount = 900;
-  const wet = new Float32Array(rainCount * 3);
-  let rainBounds: [number, number, number, number] = [100, 680, 112, 604];
-  function seedRain(bounds: [number, number, number, number]) {
-    rainBounds = bounds;
-    const [x0, x1, z0, z1] = bounds;
-    for (let i = 0; i < wet.length; i += 3) {
-      wet[i] = x0 + Math.random() * (x1 - x0);
-      wet[i + 1] = Math.random() * 200;
-      wet[i + 2] = z0 + Math.random() * (z1 - z0);
+  function rebuildMapOverlays(themeId: ThemeId) {
+    while (overlayRoot.children.length > 0) {
+      const child = overlayRoot.children[0];
+      overlayRoot.remove(child);
+      disposeObjectTree(child);
     }
-  }
-  seedRain(rainBounds);
-  const rainMat = new T.PointsMaterial({ color: "#5a97c4", size: 2 });
-  const drops = new T.Points(
-    new T.BufferGeometry().setAttribute(
-      "position",
-      new T.BufferAttribute(wet, 3),
-    ),
-    rainMat,
-  );
-  scene.add(drops);
 
-  // Bridge Site A piers, deck, rails & construction markers (shared across all themes)
-  const pierMat = new T.MeshStandardMaterial({ color: "#c4ac8a" });
-  for (const z of [367, 390, 413]) {
-    const p = new T.Mesh(new T.BoxGeometry(18, 10, 5), pierMat);
-    p.position.set(253, -3, z);
-    bridge.add(p);
-  }
-  const bridgeDeckMat = new T.MeshStandardMaterial({ color: "#657473" });
-  const bridgeRailMat = new T.MeshStandardMaterial({ color: "#f8e2bd" });
-  const coneMat = new T.MeshStandardMaterial({ color: "#e58e26" });
-  const constructionGroup = new T.Group();
-  bridge.add(constructionGroup);
-  for (let i = 0; i < 6; i++) {
-    const c = new T.Mesh(new T.ConeGeometry(2.2, 5, 6), coneMat);
-    c.position.set(250 + (i % 2 === 0 ? -5 : 5), 4.5, 368 + i * 9);
-    constructionGroup.add(c);
-  }
-  const craneBase = new T.Mesh(
-    new T.BoxGeometry(6, 22, 6),
-    new T.MeshStandardMaterial({ color: "#e6a429" }),
-  );
-  craneBase.position.set(264, 10, 390);
-  const craneBoom = new T.Mesh(
-    new T.BoxGeometry(28, 2, 2.5),
-    new T.MeshStandardMaterial({ color: "#e6a429" }),
-  );
-  craneBoom.position.set(254, 21, 390);
-  constructionGroup.add(craneBase, craneBoom);
+    const profile = getMapProfile(themeId as MapId);
+    const pal = THEME_META[themeId].palette;
 
-  // Traffic flow lines & vehicles on fixed road graph paths
-  const moving = Object.entries(paths).map(([id, ps]) => {
-    const isBridgeA = id === "e_w3_w2";
-    const g = isBridgeA ? bridge : scene;
-    const curve = new T.CatmullRomCurve3(
-      ps.map(([x, z]) => new V(x, isBridgeA ? 3 : 1.65, z)),
+    bridge = new T.Group();
+    constructionGroup = new T.Group();
+    blocked = new T.Group();
+    overlayRoot.add(bridge, blocked);
+    bridge.add(constructionGroup);
+
+    // Bridge Site A piers & construction markers centered on map's real Site A centerline!
+    const aPts = profile.bridgeOptions.siteA.centerlineMeters;
+    const midA = aPts[1];
+    for (const pt of aPts) {
+      block(bridge, pt[0], pt[1], -3, 18, 5, 10, pal.bridgePier);
+    }
+    for (let i = 0; i < 6; i++) {
+      const t = i / 5;
+      const cz = aPts[0][1] + (aPts[2][1] - aPts[0][1]) * t;
+      const c = new T.Mesh(
+        new T.ConeGeometry(2.4, 5.5, 6),
+        new T.MeshStandardMaterial({ color: "#e58e26" }),
+      );
+      c.position.set(midA[0] + (i % 2 === 0 ? -5.5 : 5.5), 4.8, cz);
+      constructionGroup.add(c);
+    }
+    block(constructionGroup, midA[0] + 15, midA[1], 10, 6, 6, 22, "#e6a429");
+    block(constructionGroup, midA[0] + 4, midA[1], 21, 28, 2.5, 2, "#e6a429");
+
+    // Traffic flow lines & moving vehicles on THIS map's scattered road graph!
+    moving = Object.entries(profile.visualPaths).map(([id, ps]) => {
+      const isBridgeA = id === "e_w3_w2";
+      const g = isBridgeA ? bridge : overlayRoot;
+      const curve = new T.CatmullRomCurve3(
+        ps.map(([x, z]) => new V(x, isBridgeA ? 3.2 : 2.1, z)),
+        false,
+        "catmullrom",
+        0.14,
+      );
+      if (isBridgeA) {
+        const deck = new T.Mesh(
+          new T.TubeGeometry(curve, 60, 10, 4, false),
+          new T.MeshStandardMaterial({ color: pal.bridgeDeck }),
+        );
+        deck.scale.y = 0.14;
+        deck.position.y = 1.25;
+        g.add(deck);
+        for (const side of [-1, 1]) {
+          const rail = new T.CatmullRomCurve3(
+            ps.map(([x, z]) => new V(x + side * 7.5, 3.2, z)),
+            false,
+            "catmullrom",
+            0.14,
+          );
+          g.add(
+            new T.Mesh(
+              new T.TubeGeometry(rail, 48, 0.8, 5),
+              new T.MeshStandardMaterial({ color: pal.bridgeRail }),
+            ),
+          );
+        }
+      }
+      const track = new T.Mesh(
+        new T.TubeGeometry(curve, 48, isBridgeA ? 2.8 : 1.7, 5),
+        new T.MeshBasicMaterial({
+          transparent: true,
+          opacity: isBridgeA ? 0.92 : 0.72,
+        }),
+      );
+      g.add(track);
+      if (isBridgeA) {
+        track.scale.y = 0.24;
+        track.position.y = 2.8;
+      }
+      const cars = Array.from({ length: isBridgeA ? 5 : 6 }, (_, j) => {
+        const car = new T.Group();
+        block(
+          car,
+          0,
+          0,
+          1.6,
+          3.2,
+          j % 3 ? 6.4 : 10.2,
+          3.2,
+          ["#faf2d8", "#b95e2e", "#e8ad42", "#416171"][j % 4],
+        );
+        block(car, 0, 2, 3.2, 3.0, 2.9, 1.3, "#dfe7db");
+        g.add(car);
+        return car;
+      });
+      return { id, curve, track, cars, progress: 0, a: isBridgeA, speed: 0 };
+    });
+
+    // Site B clash highlight & agency polygons matching THIS map!
+    const bPts = profile.bridgeOptions.siteB.centerlineMeters;
+    const bCurve = new T.CatmullRomCurve3(
+      bPts.map(([x, z]) => new V(x, 12, z)),
       false,
       "catmullrom",
-      0.14,
+      0.5,
     );
-    if (isBridgeA) {
-      const deck = new T.Mesh(
-        new T.TubeGeometry(curve, 60, 10, 4, false),
-        bridgeDeckMat,
-      );
-      deck.scale.y = 0.14;
-      deck.position.y = 1.25;
-      g.add(deck);
-      for (const side of [-1, 1]) {
-        const rail = new T.CatmullRomCurve3(
-          ps.map(([x, z]) => new V(x + side * 7.5, 3, z)),
-          false,
-          "catmullrom",
-          0.14,
-        );
-        g.add(new T.Mesh(new T.TubeGeometry(rail, 48, 0.8, 5), bridgeRailMat));
-      }
+    for (let i = 0; i < 24; i++) {
+      const p = bCurve.getPointAt(i / 23);
+      block(blocked, p.x, p.z, 12, 4.5, 2.5, 1.4, "#c5252a");
     }
-    const track = new T.Mesh(
-      new T.TubeGeometry(curve, 48, isBridgeA ? 2.5 : 1, 5),
-      new T.MeshBasicMaterial({
-        transparent: true,
-        opacity: isBridgeA ? 0.88 : 0.66,
-      }),
-    );
-    g.add(track);
-    if (isBridgeA) {
-      track.scale.y = 0.24;
-      track.position.y = 2.65;
-    }
-    const cars = Array.from({ length: isBridgeA ? 5 : 7 }, (_, j) => {
-      const car = new T.Group();
-      block(
-        car,
-        0,
-        0,
-        1.6,
-        3,
-        j % 3 ? 6 : 10,
-        3,
-        ["#faf2d8", "#b95e2e", "#e8ad42", "#416171"][j % 4],
-      );
-      block(car, 0, 2, 3, 2.9, 2.8, 1.3, "#dfe7db");
-      g.add(car);
-      return car;
-    });
-    return { id, curve, track, cars, progress: 0, a: isBridgeA, speed: 0 };
-  });
-
-  // Site B clash indicator & agency ROW polygons (fixed coordinates)
-  for (let i = 0; i < 26; i++) {
-    const t = i / 26;
-    block(
-      blocked,
-      597.3 + 12.7 * Math.sin(Math.PI * t),
-      468 - t * 118,
-      12,
-      4,
-      2,
-      1,
-      "#c5252a",
-    );
-  }
-  initialProps.snap.agencyClashPolygons
-    .slice(0, 2)
-    .forEach(({ polygonMeters: q }) => {
+    profile.agencyZones.slice(0, 2).forEach(({ polygonMeters: q }) => {
       const [x, z] = q[0];
       const [u, v] = q[2];
-      block(
-        blocked,
-        (x + u) / 2,
-        (z + v) / 2,
-        9,
-        u - x,
-        v - z,
-        2,
-        "#e42a31",
-        0.38,
-      );
+      block(blocked, (x + u) / 2, (z + v) / 2, 9, u - x, v - z, 2.2, "#e42a31", 0.42);
     });
+
+    // Flood overlay box moved straight to THIS map's low-lying W5!
+    const [fx, fz, fw, fd] = profile.floodBox;
+    flood.position.set(fx, 0, fz);
+    flood.geometry.dispose();
+    flood.geometry = new T.BoxGeometry(fw, 1, fd);
+  }
 
   function updateFrustum() {
     const w = el.clientWidth || 1;
@@ -290,13 +299,19 @@ function start(el: HTMLDivElement, initialProps: Props) {
   }
 
   function camera(key: string, instant = false) {
-    const meta = activeThemeCfg?.meta ?? THEME_META[currentProps.theme ?? "city"];
+    const themeId = currentProps.theme ?? "city";
+    const profile = getMapProfile(themeId as MapId);
+    const idx = key.startsWith("W") ? +key[1] - 1 : -1;
     const pt =
-      meta.cameraTargets[key] ??
-      centers[+key[1] - 1] ??
-      [390, 360];
+      key === "Site A"
+        ? profile.labelAnchors[6]
+        : key === "Site B"
+          ? profile.labelAnchors[7]
+          : idx >= 0
+            ? profile.labelAnchors[idx]
+            : [390, 360];
     target.set(pt[0], 0, pt[1]);
-    zoom = key === "City" ? (currentProps.expanded ? 0.68 : 1) : 1.94;
+    zoom = key === "City" ? (currentProps.expanded ? 0.68 : 1) : 1.78;
     flight = true;
     if (instant) {
       controls.target.copy(target);
@@ -322,8 +337,7 @@ function start(el: HTMLDivElement, initialProps: Props) {
 
     bridge.visible = s.bridges.siteA !== "hidden";
     constructionGroup.visible = s.bridges.siteA === "under_construction";
-    blocked.visible =
-      s.bridges.siteB === "clash_rejected" || prevCamera === "Site B";
+    blocked.visible = s.bridges.siteB === "clash_rejected" || prevCamera === "Site B";
     flood.visible = drops.visible = rain(s);
 
     if (activeBuild) {
@@ -395,9 +409,6 @@ function start(el: HTMLDivElement, initialProps: Props) {
     sun.shadow.camera.updateProjectionMatrix();
     floodMat.color.set(pal.flood);
     rainMat.color.set(pal.rainColor);
-    bridgeDeckMat.color.set(pal.bridgeDeck);
-    bridgeRailMat.color.set(pal.bridgeRail);
-    pierMat.color.set(pal.bridgePier);
   }
 
   async function ensureTheme(themeId: ThemeId, expanded: boolean) {
@@ -417,17 +428,13 @@ function start(el: HTMLDivElement, initialProps: Props) {
     activeThemeId = themeId;
     activeThemeCfg = cfg;
     applyThemePalette(cfg);
+    rebuildMapOverlays(themeId);
     activeBuild = cfg.build(!!currentProps.hero, expanded);
     scene.add(activeBuild.group);
-    seedRain(activeBuild.rainBounds);
-    const [fx, fz, fw, fd] = activeBuild.floodBox;
-    flood.position.set(fx, 0, fz);
-    flood.geometry.dispose();
-    flood.geometry = new T.BoxGeometry(fw, 1, fd);
+    seedRain(expanded ? [-180, 960, -120, 840] : activeBuild.rainBounds);
     updateFrustum();
     applySnapshot(currentProps);
   }
-  let lastThemeKey = "";
 
   function update(props: Props) {
     currentProps = props;
@@ -466,7 +473,6 @@ function start(el: HTMLDivElement, initialProps: Props) {
     controls.update();
     cam.updateMatrixWorld();
 
-    // LOD: keep architectural windows/trims crisp at overview zoom; hide only when zoomed far out
     if (activeBuild && activeBuild.detailObjects.length > 0) {
       const showDetail = cam.zoom >= (currentProps.expanded ? 0.36 : 0.7);
       for (const obj of activeBuild.detailObjects) {
@@ -475,7 +481,7 @@ function start(el: HTMLDivElement, initialProps: Props) {
     }
 
     for (const m of moving) {
-      m.progress += dt * m.speed * 0.089;
+      m.progress += dt * m.speed * 0.072;
       m.cars.forEach((car, j) => {
         if (!car.visible) return;
         const u = Math.max(0, (m.progress + j / m.cars.length) % 1);
@@ -508,25 +514,22 @@ function start(el: HTMLDivElement, initialProps: Props) {
       activeBuild.animate?.(t, dt, currentProps.snap);
     }
 
+    const profile = getMapProfile((currentProps.theme ?? "city") as MapId);
     if (drops.visible) {
-      for (let j = 1; j < wet.length; j += 3) {
-        wet[j] = (wet[j] + 200 - dt * 130) % 200;
-      }
+      for (let j = 1; j < wet.length; j += 3) wet[j] = (wet[j] + 200 - dt * 130) % 200;
       drops.geometry.attributes.position.needsUpdate = true;
-      const baseFloodY = activeBuild ? activeBuild.floodBox[4] : 2;
+      const baseFloodY = profile.floodBox[4];
       flood.position.y =
         baseFloodY +
         currentProps.snap.wards[4].floodWaterHeightM * 3 +
         Math.sin(t * 0.004);
     }
 
-    const anchors =
-      activeThemeCfg?.meta.labelAnchors ??
-      THEME_META[currentProps.theme ?? "city"].labelAnchors;
+    const anchors = profile.labelAnchors;
     labels.forEach((node, i) => {
       const anchor = anchors[i];
       if (!anchor) return;
-      const v = new V(anchor[0], i === 6 ? 16 : 36, anchor[1]).project(cam);
+      const v = new V(anchor[0], i === 6 ? 16 : 38, anchor[1]).project(cam);
       node.style.left = (v.x + 1) * 50 + "%";
       node.style.top = (1 - v.y) * 50 + "%";
       node.hidden =
@@ -589,7 +592,10 @@ export default function CityCanvas3D(p: Props) {
 
   if (fail) return <Fallback {...p} />;
 
-  const meta = THEME_META[p.theme ?? "city"];
+  const themeId = p.theme ?? "city";
+  const profile = getMapProfile(themeId as MapId);
+  const meta = THEME_META[themeId];
+  const siteALabel = p.snap.bridges.siteA === "active" ? "Clear span" : "In progress";
 
   return (
     <div className="scene" ref={host}>
@@ -602,10 +608,10 @@ export default function CityCanvas3D(p: Props) {
         </span>
       ))}
       <span hidden className="pin good">
-        Site A · {p.snap.bridges.siteA === "active" ? "R=72.7m" : "In progress"}
+        Site A · {themeId === "city" ? (p.snap.bridges.siteA === "active" ? "R=72.7m" : "In progress") : siteALabel}
       </span>
       <span hidden className="pin bad">
-        Site B · ROW clash
+        Site B · {profile.guidelines.rowAgencyNote}
       </span>
       {!p.hero && (
         <div className="zoom card">

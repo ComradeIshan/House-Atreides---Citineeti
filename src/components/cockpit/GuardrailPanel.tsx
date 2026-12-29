@@ -1,7 +1,8 @@
 import { ShieldCheck } from "lucide-react";
 import { useCity } from "../CityProvider";
 export default function GuardrailPanel() {
-  const { audit: a } = useCity();
+  const { audit: a, profile } = useCity();
+  const g = profile.guidelines;
   return (
     <aside className="card guards">
       <h3>
@@ -21,7 +22,7 @@ export default function GuardrailPanel() {
                     "Maintenance",
                     "Fiscal deficit",
                     "Ward equity",
-                    "Pre-GAD",
+                    "Alignment",
                   ][i]
                 }
               </b>
@@ -37,7 +38,7 @@ export default function GuardrailPanel() {
             </small>
           </summary>
           <p>
-            {i === 4 && "IRC:86-2018 · 40 km/h · 60 m at 7% or 70 m at 4%. "}
+            {i === 4 && g.preGadRuleNote}
             {r.message} {r.status === "FAIL" && r.remediationHint}
           </p>
         </details>

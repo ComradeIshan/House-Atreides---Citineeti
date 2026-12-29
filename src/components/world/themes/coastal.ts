@@ -403,7 +403,21 @@ function buildCoastal(_hero: boolean, expanded: boolean): ThemeBuildResult {
     ];
 
     for (const [x1, x2, z1, z2, kind] of outerLots) {
-      fillDistrictLot(ctx, x1, x2, z1, z2, -1, kind === "park" ? "#93b08b" : kind === "warehouse" ? "#b3babb" : "#c7cbd0", kind, coastalStyle, leaf, {
+      const cx = (x1 + x2) / 2;
+      const cz = (z1 + z2) / 2;
+      const mappedWard =
+        cz < 110 && cx < 420
+          ? 4
+          : cx > 720
+            ? 5
+            : cz > 580 && cx > 420
+              ? 3
+              : cz > 450 && cx < 420
+                ? 2
+                : cx < 340
+                  ? 1
+                  : 0;
+      fillDistrictLot(ctx, x1, x2, z1, z2, mappedWard, kind === "park" ? "#93b08b" : kind === "warehouse" ? "#b3babb" : "#c7cbd0", kind, coastalStyle, leaf, {
         step: kind === "warehouse" ? 32 : kind === "bazaar" ? 16 : 21,
         minH: kind === "warehouse" ? 12 : kind === "residential" ? 14 : 11,
         levels: kind === "residential" ? 4 : 3,

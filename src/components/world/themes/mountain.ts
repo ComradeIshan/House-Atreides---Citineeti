@@ -298,7 +298,21 @@ function buildMountain(_hero: boolean, expanded: boolean): ThemeBuildResult {
     ];
 
     for (const [x1, x2, z1, z2, kind, baseY] of outerLots) {
-      fillDistrictLot(ctx, x1, x2, z1, z2, -1, kind === "orchard" || kind === "park" ? "#7a9458" : "#b8b09c", kind, mountainStyle, kind === "orchard" ? orchardLeaf : pineColors, {
+      const cx = (x1 + x2) / 2;
+      const cz = (z1 + z2) / 2;
+      const mappedWard =
+        cz < 110 && cx < 460
+          ? 4
+          : cx > 720
+            ? 5
+            : cz > 580 && cx > 400
+              ? 3
+              : cz > 450 && cx < 400
+                ? 2
+                : cx < 330
+                  ? 1
+                  : 0;
+      fillDistrictLot(ctx, x1, x2, z1, z2, mappedWard, kind === "orchard" || kind === "park" ? "#7a9458" : "#b8b09c", kind, mountainStyle, kind === "orchard" ? orchardLeaf : pineColors, {
         step: kind === "warehouse" ? 30 : kind === "bazaar" ? 16 : 22,
         minH: kind === "warehouse" ? 11 : 10,
         levels: 3,

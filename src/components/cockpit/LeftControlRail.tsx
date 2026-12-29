@@ -1,11 +1,23 @@
 import { useCity } from "../CityProvider";
-import { PRESET_POLICIES as P } from "@/lib/engine/simulate";
 import { rankInterventions } from "@/lib/engine/triageRanker";
 import { SlidersHorizontal } from "lucide-react";
 const ranks = rankInterventions();
 export default function LeftControlRail() {
-  const { mode, policy: p, patch, set, audit, shock } = useCity();
+  const { mode, policy: p, patch, set, audit, shock, profile } = useCity();
+  const g = profile.guidelines;
+  const presets = profile.presets;
   const used = parseFloat(audit.rules[0].observedValue.slice(1));
+  const capPct = Math.round((used / g.budgetCapCr) * 100);
+  const isPreset = (k: "statusQuo" | "capexOnly" | "optimal") => {
+    const pr = presets[k];
+    return (
+      p.bridgeSite === pr.bridgeSite &&
+      p.opexRatio === pr.opexRatio &&
+      p.extraCapexCr === pr.extraCapexCr &&
+      p.floodDrainCr === pr.floodDrainCr &&
+      p.youthCounselingCr === pr.youthCounselingCr
+    );
+  };
   return (
     <aside className="card rail">
       <h3>
@@ -15,10 +27,10 @@ export default function LeftControlRail() {
         {(["statusQuo", "capexOnly", "optimal"] as const).map((k, i) => (
           <button
             key={k}
-            className={p === P[k] ? "on" : ""}
+            className={isPreset(k) ? "on" : ""}
             onClick={() =>
               set({
-                policy: P[k],
+                policy: { ...presets[k] },
                 mode: mode === "crisis" ? mode : i ? "sandbox" : "status_quo",
               })
             }
@@ -33,18 +45,18 @@ export default function LeftControlRail() {
           style={{
             background:
               "conic-gradient(" +
-              (used > 100 ? "#bf4e36" : "#26755b") +
+              (used > g.budgetCapCr ? "#bf4e36" : "#26755b") +
               " " +
-              used +
+              Math.min(100, capPct) +
               "%,#e8e7de 0)",
           }}
         >
-          <b>{Math.round(used)}%</b>
+          <b>{capPct}%</b>
         </div>
         <div>
           <small>Annual allocation</small>
           <strong>
-            ₹{used} <small>/ 100 Cr</small>
+            ₹{used} <small>/ {g.budgetCapCr} Cr</small>
           </strong>
           <small>Net cost after grants</small>
         </div>
@@ -69,7 +81,7 @@ export default function LeftControlRail() {
                   })
                 }
               >
-                {["Flood", "Job loss", "Influx"][i]}
+                {g.shockLabels[i]}
               </button>
             ))}
           </div>
@@ -103,15 +115,7 @@ export default function LeftControlRail() {
       ).map((k, i) => (
         <label key={k}>
           <span>
-            {
-              [
-                "Roads & junctions",
-                "Preventive O&M",
-                "W5 drainage",
-                "W4 youth skilling",
-                "Strategic grants",
-              ][i]
-            }
+            {g.sliderLabels[i]}
             <b>
               {i === 1 || i === 4
                 ? +(p[k] * 100).toFixed(1) + "%"
@@ -121,7 +125,7 @@ export default function LeftControlRail() {
           <input
             type="range"
             min={i === 1 ? 0.04 : 0}
-            max={[80, 0.18, 50, 50, 0.75][i]}
+            max={[Math.max(80, g.budgetCapCr), 0.18, 50, 50, 0.75][i]}
             step={[1, 0.001, 1, 1, 0.05][i]}
             value={p[k]}
             onChange={(e) => patch({ [k]: +e.target.value })}
@@ -131,7 +135,7 @@ export default function LeftControlRail() {
       {(["widenW2Exit", "taxComplianceBoost", "floodDrainCr"] as const).map(
         (k, i) => (
           <label className="toggle" key={k}>
-            {["W2 exit widening", "GIS property tax", "W5 flood protection"][i]}
+            {g.toggleLabels[i]}
             <input
               type="checkbox"
               checked={!!p[k]}
@@ -143,7 +147,7 @@ export default function LeftControlRail() {
                       : e.target.checked
                         ? i === 1
                           ? 0.12
-                          : 14
+                          : presets.optimal.floodDrainCr
                         : 0,
                 })
               }
@@ -162,8 +166,7 @@ export default function LeftControlRail() {
         </details>
       ) : (
         <a className="tags" href="#ledger">
-          {p.bridgeW3W2 ? "UCF · AMRUT 2.0 · " : ""}16th FC{" "}
-          {p.youthCounselingCr > 0 ? " · NAPS" : ""}
+          {g.schemesTag}
         </a>
       )}
     </aside>

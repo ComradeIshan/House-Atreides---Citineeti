@@ -1,4 +1,4 @@
-import cityData from "../../data/city.json";
+import { getMapProfile, type MapId } from "../../data/maps";
 import type {
   BridgeSiteOption,
   EdgeAssignmentResult,
@@ -21,38 +21,36 @@ export interface AssignmentOptions {
   assetHealth: number;
   effectiveFloodSeverity?: number;
   populationRatio?: number;
+  mapId?: MapId;
 }
 
 export function assignTrafficNetwork(
   opts: AssignmentOptions,
 ): NetworkAssignmentSummary {
+  const profile = getMapProfile(opts.mapId ?? "city");
   const flood = Math.max(0, Math.min(1, opts.effectiveFloodSeverity ?? 0));
   const popScale = Math.max(0.85, opts.populationRatio ?? 1.0);
   const bridgeActive = opts.bridgeOperational && opts.bridgeSite !== "none";
 
-  const baseEdges: RoadEdge[] = (cityData.edges as RoadEdge[]).map((edge) => {
+  const baseEdges: RoadEdge[] = profile.edges.map((edge) => {
     let volume = edge.volume * (1 + 0.35 * Math.max(0, popScale - 1));
     let capacity = edge.capacity;
 
     if (bridgeActive && (edge.id === "e_w3_w1" || edge.id === "e_w1_w3")) {
-      // Divert 1,250 PCU/hr off congested Old Bazaar detour onto
-      //direct river crossing
       volume = Math.max(400, volume - 1250);
     }
 
     if (edge.id === "e_w2_w1") {
       if (bridgeActive) {
-        // Induced industrial freight spillover onto W2->W1 exit
-        //arterial (+850 PCU/hr)
         volume += 850;
       }
       if (opts.widenW2Exit) {
-        capacity = 3600;
+        capacity = Math.max(3600, Math.round(edge.capacity * 1.44));
       }
     }
 
     if (edge.id === "e_w1_w2" && opts.widenW2Exit) {
-      capacity = 3600;
+      capacity = Math.max(3600, Math.round(edge.capacity * 1.44));
     }
 
     return { ...edge, volume, capacity };
@@ -61,8 +59,8 @@ export function assignTrafficNetwork(
   if (bridgeActive) {
     const spec =
       opts.bridgeSite === "siteB"
-        ? cityData.bridgeOptions.siteB
-        : cityData.bridgeOptions.siteA;
+        ? profile.bridgeOptions.siteB
+        : profile.bridgeOptions.siteA;
     const bridgeEdges: RoadEdge[] = [
       {
         id: "e_w3_w2",

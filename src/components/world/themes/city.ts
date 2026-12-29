@@ -248,7 +248,7 @@ function buildCity(_hero: boolean, expanded: boolean): ThemeBuildResult {
         x2,
         z1,
         z2,
-        -1, // keep choropleth simulation tint focused cleanly on core 6 wards
+        ward, // spread ward choropleth identity across the FULL 4x map!
         kind === "park" || ward === 3 ? "#a7b573" : "#c6bda5",
         kind,
         cityStyle,

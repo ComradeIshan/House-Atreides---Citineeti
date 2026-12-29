@@ -1,18 +1,32 @@
 import { useState, useMemo } from "react";
-import { base, capex, optimal, money, useCity } from "../CityProvider";
+import { money, useCity } from "../CityProvider";
 import { runRobustnessGrid } from "@/lib/engine/simulate";
 export default function MoneyHumanLedger() {
-  const { policy: p, history } = useCity(),
+  const { policy: p, history, mapId, profile, mapBase, mapCapex, mapOptimal } = useCity(),
     [market, M] = useState(50),
     [bond, B] = useState(100),
     [jobs, J] = useState(2000);
-  const test = useMemo(() => runRobustnessGrid(p), [p]);
+  const test = useMemo(() => runRobustnessGrid(p, mapId), [p, mapId]);
+  const eco = profile.economy;
   const capital =
-    (p.bridgeW3W2 ? 52 : 0) + (p.widenW2Exit ? 18 : 0) + p.floodDrainCr * 2;
+    (p.bridgeW3W2 ? eco.bridgeCostPerYr * 2 : 0) +
+    (p.widenW2Exit ? eco.widenCost : 0) +
+    p.floodDrainCr * 2;
+  const gdpGain = mapOptimal[10].GDP - mapBase[10].GDP;
+  const gdpGainPct = (gdpGain / Math.max(1, mapBase[10].GDP)) * 100;
+  const debtAvoided = mapCapex[10].debt - mapOptimal[10].debt;
+  const freightDropPct =
+    ((profile.baseline.C_freight - mapOptimal[10].C_freight) /
+      Math.max(1, profile.baseline.C_freight)) *
+    100;
+  const popLakhs = profile.baseline.pop / 100000;
+  const urDropJobs = Math.round(
+    (profile.baseline.U_youth - mapOptimal[10].U_youth) * 100000,
+  );
   return (
     <section id="ledger">
       <div className="row">
-        <small>Malwa-Nagar / Year 10</small>
+        <small>{profile.name} ({profile.region}) / Year 10</small>
         <a href="#world">Back to city ↑</a>
       </div>
       <h2>Money & human impact</h2>
@@ -30,7 +44,7 @@ export default function MoneyHumanLedger() {
               </tr>
             </thead>
             <tbody>
-              {[base, capex, optimal, history].map((h, i) => (
+              {[mapBase, mapCapex, mapOptimal, history].map((h, i) => (
                 <tr key={i}>
                   <td>
                     {["Status quo", "CapEx only", "Optimal", "Your plan"][i]}
@@ -51,29 +65,33 @@ export default function MoneyHumanLedger() {
           </table>
           <p>Optimal GDP gain over status quo</p>
           <h2>
-            +₹4,665.0 Cr <small>+55.0%</small>
+            +{money(gdpGain)} <small>+{gdpGainPct.toFixed(1)}%</small>
           </h2>
           <p>
             Your policy passes {test.wins} of 18 stress scenarios across growth,
-            cost and flooding. Lowest GDP • {money(test.minYear10GdpCr)}
+            cost and shock. Lowest GDP • {money(test.minYear10GdpCr)}
           </p>
         </article>
         <article className="card">
           <h3>Rupees to livelihoods</h3>
           <p>Optimal plan vs CapEx only</p>
-          <h2>₹398.9 Cr</h2>Debt avoided, equivalent to about 160 urban health
-          centres at ₹2.5 Cr each or 100 schools at ₹4 Cr each.
+          <h2>{money(debtAvoided)}</h2>Debt avoided, equivalent to about{" "}
+          {Math.round(Math.max(0, debtAvoided) / 2.5)} urban health centres at
+          ₹2.5 Cr each or {Math.round(Math.max(0, debtAvoided) / 4)} schools at
+          ₹4 Cr each.
           <p>
-            <b>87.0% less peak flood loss</b> than baseline under the Year 3
-            monsoon test. Around 7,700 households live in the exposed area.
+            <b>{profile.guidelines.floodLabel}</b> — {profile.guidelines.floodRiskNote}.
           </p>
           <p>
-            <b>44.7% lower freight cost</b> from Year 0. The index falls from
-            118.0 to 65.3.
+            <b>{freightDropPct.toFixed(1)}% lower freight cost</b> from Year 0.
+            The index moves from {profile.baseline.C_freight.toFixed(1)} to{" "}
+            {mapOptimal[10].C_freight.toFixed(1)}.
           </p>
           <p>
-            <b>3,830 more young workers</b> in a fixed cohort of one lakh as
-            unemployment falls from 15.80% to 11.97%.
+            <b>{Math.max(0, urDropJobs).toLocaleString("en-IN")} more young workers</b>{" "}
+            per lakh as unemployment shifts from{" "}
+            {(profile.baseline.U_youth * 100).toFixed(2)}% to{" "}
+            {(mapOptimal[10].U_youth * 100).toFixed(2)}%.
           </p>
         </article>
         <article className="card">
@@ -107,12 +125,12 @@ export default function MoneyHumanLedger() {
             />
           </label>
           <p>
-            Potential MP Kayakalp 2.0 support ≈ ₹10 Cr. Check 16th FC basic,
-            performance (≥5% own revenue growth) and urbanisation grants.
-            Estimates exclude stacking and do not change your budget.
+            Active guidelines: <b>{profile.guidelines.schemesTag}</b>. O&amp;M
+            standard: <b>{profile.guidelines.omStandard}</b> (≥{" "}
+            {profile.guidelines.omFloorLabel}).
           </p>
           <b className="bad">
-            Wastewater grant excluded · requires 10–40 lakh people.
+            City population: {popLakhs.toFixed(2)} lakh · 10–40 lakh metro wastewater grant excluded.
           </b>
         </article>
       </div>

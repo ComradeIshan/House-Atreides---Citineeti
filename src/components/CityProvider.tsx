@@ -7,6 +7,7 @@ import {
   ReactNode,
   useEffect,
 } from "react";
+import { getMapProfile, type MapId } from "@/data/maps";
 import {
   runSimulation,
   PRESET_POLICIES as presets,
@@ -21,6 +22,7 @@ import type {
   ChoroplethLens,
 } from "@/lib/engine/types";
 import type { ThemeId } from "./world/themes/types";
+
 export const money = (x: number) =>
   "₹" +
   x.toLocaleString("en-IN", {
@@ -33,6 +35,7 @@ export const disclaimer =
 export const base = runSimulation(presets.statusQuo),
   optimal = runSimulation(presets.optimal),
   capex = runSimulation(presets.capexOnly);
+
 type Config = {
   mode: OperatingMode;
   policy: PolicyVector;
@@ -55,44 +58,80 @@ const initial: Config = {
   drawer: "",
   theme: "city",
 };
+
 function useModel() {
-  const [s, set] = useReducer(
-    (s: Config, p: Partial<Config>) => ({ ...s, ...p }),
+  const [s, rawSet] = useReducer(
+    (prev: Config, p: Partial<Config>): Config => {
+      const next = { ...prev, ...p };
+      // When switching map theme without explicitly passing policy, switch cleanly to that map's calibrated preset!
+      if (p.theme && p.theme !== prev.theme && !p.policy) {
+        const nextProfile = getMapProfile(p.theme as MapId);
+        const presetKey =
+          prev.mode === "status_quo" ? "statusQuo" : "optimal";
+        next.policy = { ...nextProfile.presets[presetKey] };
+        next.camera = "City";
+      }
+      return next;
+    },
     initial,
   );
-  const { year, policy, shock, lens, mode, playing } = s;
+
+  const { year, policy, shock, lens, mode, playing, theme } = s;
+  const mapId = theme as MapId;
+  const profile = useMemo(() => getMapProfile(mapId), [mapId]);
+  const mapBase = useMemo(
+    () => runSimulation(profile.presets.statusQuo, {}, 10, mapId),
+    [profile, mapId],
+  );
+  const mapOptimal = useMemo(
+    () => runSimulation(profile.presets.optimal, {}, 10, mapId),
+    [profile, mapId],
+  );
+  const mapCapex = useMemo(
+    () => runSimulation(profile.presets.capexOnly, {}, 10, mapId),
+    [profile, mapId],
+  );
+
   const shocks = useMemo<Record<number, ShockEvent>>(
     () =>
       mode === "crisis" ? { 3: shock } : ({} as Record<number, ShockEvent>),
     [mode, shock],
   );
   const history = useMemo(
-    () => runSimulation(policy, shocks),
-    [policy, shocks],
+    () => runSimulation(policy, shocks, 10, mapId),
+    [policy, shocks, mapId],
   );
   const audit = useMemo(
-    () => evaluateGuardrails(history, policy),
-    [history, policy],
+    () => evaluateGuardrails(history, policy, mapId),
+    [history, policy, mapId],
   );
   const pain = useMemo(
-    () => getTemporalPainPoints(history, policy, year, 3),
-    [history, policy, year],
+    () => getTemporalPainPoints(history, policy, year, 3, mapId),
+    [history, policy, year, mapId],
   );
   const snap = useMemo(
-    () => buildCityRenderSnapshot(history[year], policy, lens, shocks[year]),
-    [history, policy, year, lens, shocks],
+    () =>
+      buildCityRenderSnapshot(history[year], policy, lens, shocks[year], mapId),
+    [history, policy, year, lens, shocks, mapId],
   );
+
   useEffect(() => {
     if (!playing) return;
     const t = setTimeout(
-      () => set(year === 10 ? { playing: false } : { year: year + 1 }),
+      () => rawSet(year === 10 ? { playing: false } : { year: year + 1 }),
       1300,
     );
     return () => clearTimeout(t);
   }, [year, playing]);
+
   return {
     ...s,
-    set,
+    set: rawSet,
+    mapId,
+    profile,
+    mapBase,
+    mapOptimal,
+    mapCapex,
     history,
     shocks,
     audit,
@@ -100,7 +139,7 @@ function useModel() {
     snap,
     now: history[year],
     patch: (p: Partial<PolicyVector>) =>
-      set({
+      rawSet({
         policy: { ...policy, ...p },
         mode: mode === "status_quo" ? "sandbox" : mode,
       }),

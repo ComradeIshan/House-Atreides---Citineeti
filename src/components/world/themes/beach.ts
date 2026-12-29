@@ -328,7 +328,21 @@ function buildBeach(_hero: boolean, expanded: boolean): ThemeBuildResult {
     ];
 
     for (const [x1, x2, z1, z2, kind] of outerLots) {
-      fillDistrictLot(ctx, x1, x2, z1, z2, -1, kind === "park" ? "#a6c7a0" : kind === "warehouse" ? "#d7ddda" : "#e3e8de", kind, beachStyle, palmLeaf, {
+      const cx = (x1 + x2) / 2;
+      const cz = (z1 + z2) / 2;
+      const mappedWard =
+        cz < 110 && cx < 400
+          ? 4
+          : cx > 720
+            ? 5
+            : cz > 580 && cx > 420
+              ? 3
+              : cz > 450 && cx < 420
+                ? 2
+                : cx < 330
+                  ? 1
+                  : 0;
+      fillDistrictLot(ctx, x1, x2, z1, z2, mappedWard, kind === "park" ? "#a6c7a0" : kind === "warehouse" ? "#d7ddda" : "#e3e8de", kind, beachStyle, palmLeaf, {
         step: kind === "warehouse" ? 30 : kind === "bazaar" ? 16 : 22,
         minH: kind === "warehouse" ? 10 : kind === "resort" ? 13 : 11,
         levels: 3,

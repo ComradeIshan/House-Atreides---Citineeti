@@ -1,13 +1,7 @@
 "use client";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Sparkles, Camera } from "lucide-react";
-import CityProvider, {
-  base,
-  useCity,
-  disclaimer,
-  money,
-} from "@/components/CityProvider";
-import { PRESET_POLICIES as P } from "@/lib/engine/simulate";
+import CityProvider, { useCity, money } from "@/components/CityProvider";
 import Brand from "@/components/Brand";
 import { World } from "@/components/world/World";
 import ChoroplethMinimap from "@/components/world/ChoroplethMinimap";
@@ -20,50 +14,77 @@ import TimelineDock from "@/components/cockpit/TimelineDock";
 import AiPartnerSidebar from "@/components/cockpit/AiPartnerSidebar";
 import MoneyHumanLedger from "@/components/ledger/MoneyHumanLedger";
 import { buildCityRenderSnapshot } from "@/lib/render/snapshotAdapter";
-const opening = buildCityRenderSnapshot(base[0], P.statusQuo, "traffic");
-const beats = [
-  [
-    "01",
-    "Malwa-Nagar",
-    "Meet 2.4 lakh residents in a city with ₹6,800 Cr GDP and ₹136 Cr annual revenue.",
-    "City",
-  ],
-  [
-    "02",
-    "The long route to the mills",
-    "A 52.6-minute freight detour puts 6–15% of fresh produce at risk.",
-    "Site A",
-  ],
-  [
-    "02",
-    "A degree without a job",
-    "Youth unemployment starts at 15.8%. Can counselling connect graduates with the mills?",
-    "W4",
-  ],
-  [
-    "02",
-    "When the river rises",
-    "Seasonal flooding threatens around 7,700 riverside households.",
-    "W5",
-  ],
-  [
-    "03",
-    "What happens after approval?",
-    "e-NagarPalika handles billing, ABPAS and GARUD manage permits, and ICCC monitors streets. Here you can check a bridge alignment and follow its costs for a decade.",
-    "Site B",
-  ],
-  [
-    "04",
-    "Your annual budget is ₹100 Cr",
-    "Choose a crossing, protect maintenance funding and watch how priorities shift.",
-    "City",
-  ],
-];
+
 function Cockpit() {
   const [beat, B] = useState(0),
-    intro = beat < beats.length;
-  const { snap, camera, set, mode, year, now, drawer, audit, theme } = useCity();
+    intro = beat < 6;
+  const {
+    snap,
+    camera,
+    set,
+    mode,
+    year,
+    now,
+    drawer,
+    audit,
+    theme,
+    profile,
+    mapId,
+    mapBase,
+  } = useCity();
   const themeMeta = THEME_META[theme];
+  const opening = useMemo(
+    () =>
+      buildCityRenderSnapshot(
+        mapBase[0],
+        profile.presets.statusQuo,
+        "traffic",
+        {},
+        mapId,
+      ),
+    [mapBase, profile, mapId],
+  );
+  const beats = useMemo(
+    () => [
+      [
+        "01",
+        profile.name,
+        `Meet ${(profile.baseline.pop / 100000).toFixed(2)} lakh residents in ${profile.region} with ${money(profile.baseline.GDP)} GDP and ${money(profile.baseline.R_mun)} annual revenue.`,
+        "City",
+      ],
+      [
+        "02",
+        "The crossing separating W3 & W2",
+        `${profile.painLabels.W3_W2_FREIGHT_DETOUR.title}. Compare Site A (compliant) vs Site B (ROW clash).`,
+        "Site A",
+      ],
+      [
+        "02",
+        "Youth skills & local jobs",
+        `Youth unemployment starts at ${(profile.baseline.U_youth * 100).toFixed(1)}%. ${profile.painLabels.W4_YOUTH_JOBLESSNESS.action}.`,
+        "W4",
+      ],
+      [
+        "02",
+        profile.guidelines.floodLabel,
+        `${profile.guidelines.floodRiskNote}. ${profile.painLabels.W5_MONSOON_EXPOSURE.action}.`,
+        "W5",
+      ],
+      [
+        "03",
+        profile.guidelines.preGadLabel,
+        `${profile.guidelines.preGadRuleNote}Check clearance, maintenance (${profile.guidelines.omStandard}) and 10-year debt.`,
+        "Site B",
+      ],
+      [
+        "04",
+        `Your annual budget is ₹${profile.guidelines.budgetCapCr} Cr`,
+        `Switch maps anytime — each city has its own scattered wards, economy, constraints, and guidelines.`,
+        "City",
+      ],
+    ],
+    [profile],
+  );
   useEffect(() => {
     if (!intro) return;
     const t = setTimeout(() => B(beat + 1), beat === 4 ? 6500 : 4100);
@@ -88,7 +109,11 @@ function Cockpit() {
                     onClick={() =>
                       set({
                         mode: m,
-                        policy: i ? P.optimal : P.statusQuo,
+                        policy: {
+                          ...(i
+                            ? profile.presets.optimal
+                            : profile.presets.statusQuo),
+                        },
                         shock: i === 2 ? { floodW5: 0.85 } : {},
                         camera: i === 2 ? "W5" : "City",
                         year: i === 2 ? 3 : 5,
@@ -105,10 +130,10 @@ function Cockpit() {
                 {["GDP", "Debt", "Youth UR", "Mood"].map((n, i) => {
                   const d =
                     [
-                      now.GDP / base[year].GDP - 1,
-                      now.debt / base[year].debt - 1,
-                      now.U_youth - base[year].U_youth,
-                      (now.CSI - base[year].CSI) / 100,
+                      now.GDP / mapBase[year].GDP - 1,
+                      now.debt / mapBase[year].debt - 1,
+                      now.U_youth - mapBase[year].U_youth,
+                      (now.CSI - mapBase[year].CSI) / 100,
                     ][i] * 100;
                   return (
                     <div key={n}>
@@ -161,7 +186,7 @@ function Cockpit() {
             </>
           )}
         </header>
-        <div className="fine">{disclaimer}</div>
+        <div className="fine">{profile.disclaimer}</div>
         <div className="stage">
           {!intro && <LeftControlRail />}
           <section
@@ -189,7 +214,7 @@ function Cockpit() {
             ) : (
               <>
                 <div className="maptitle">
-                  Malwa-Nagar <small> · Year {year} · {themeMeta.name}</small>
+                  {profile.name} <small> · Year {year} · {themeMeta.name}</small>
                 </div>
                 <ThemeSelector />
                 <span
@@ -200,7 +225,8 @@ function Cockpit() {
                       : "good")
                   }
                 >
-                  Pre-GAD · {audit.alignment.preGadStatus.replaceAll("_", " ")}
+                  {profile.guidelines.preGadLabel.split(" ")[0]} ·{" "}
+                  {audit.alignment.preGadStatus.replaceAll("_", " ")}
                 </span>
                 <ChoroplethMinimap />
                 <div className="ticker">

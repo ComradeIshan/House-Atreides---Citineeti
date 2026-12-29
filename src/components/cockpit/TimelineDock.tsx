@@ -7,13 +7,13 @@ import {
   YAxis,
 } from "recharts";
 import { Play, Pause } from "lucide-react";
-import { useCity, base, money, capex } from "../CityProvider";
+import { useCity, money } from "../CityProvider";
 const Spark = memo(function Spark({
   k,
 }: {
   k: "GDP" | "debt" | "CSI" | "H_infra";
 }) {
-  const { now, history, year } = useCity();
+  const { now, history, year, mapBase } = useCity();
   return (
     <div className="spark">
       <small>
@@ -32,7 +32,7 @@ const Spark = memo(function Spark({
           : now[k].toFixed(1) + " / 100"}
       </strong>
       <ResponsiveContainer width="100%" height={37} minWidth={1}>
-        <LineChart data={history.map((r, i) => ({ v: r[k], b: base[i][k] }))}>
+        <LineChart data={history.map((r, i) => ({ v: r[k], b: mapBase[i][k] }))}>
           <YAxis hide domain={["auto", "auto"]} />
           <Line
             dataKey="b"
@@ -56,7 +56,7 @@ const Spark = memo(function Spark({
   );
 });
 export default function TimelineDock() {
-  const { year, set, now, playing } = useCity();
+  const { year, set, now, playing, mapBase, mapCapex } = useCity();
   return (
     <footer className="card">
       <div className="charts">
@@ -98,10 +98,10 @@ export default function TimelineDock() {
       </div>
       <div className="impact">
         <b>Human impact</b>
-        <span>{money(capex[year].debt - now.debt)} debt avoided vs CapEx</span>
+        <span>{money(mapCapex[year].debt - now.debt)} debt avoided vs CapEx</span>
         <span>
           {Math.round(
-            (base[year].U_youth - now.U_youth) * 100000,
+            (mapBase[year].U_youth - now.U_youth) * 100000,
           ).toLocaleString("en-IN")}{" "}
           youth jobs vs baseline
         </span>

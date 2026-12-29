@@ -1,4 +1,4 @@
-import cityData from "../../data/city.json";
+import { getMapProfile, type MapId } from "../../data/maps";
 import { screenBridgeAlignment } from "../engine/guardrails";
 import { clamp } from "../engine/simulate";
 import type {
@@ -17,7 +17,9 @@ export function buildCityRenderSnapshot(
   policy: PolicyVector,
   activeLens: ChoroplethLens,
   activeShock: ShockEvent = {},
+  mapId: MapId = "city",
 ): CityRenderSnapshot {
+  const profile = getMapProfile(mapId);
   const hasBridge = policy.bridgeW3W2 || policy.bridgeSite !== "none";
   const site =
     policy.bridgeSite !== "none"
@@ -25,14 +27,14 @@ export function buildCityRenderSnapshot(
       : hasBridge
         ? "siteA"
         : "none";
-  const alignment = screenBridgeAlignment(site);
+  const alignment = screenBridgeAlignment(site, mapId);
   const bridgeOpenYear = site === "siteB" ? 4 : 3;
   const bridgeActive =
     hasBridge &&
     state.year >= bridgeOpenYear &&
     alignment.preGadStatus !== "BLOCKED_CLASH";
   const drainActive = policy.floodDrainCr > 0 && state.year >= 2;
-  const effFlood = (activeShock.floodW5 ?? 0) * (drainActive ? 0.28 : 1.0);
+  const effFlood = (activeShock.floodW5 ?? 0) * (drainActive ? profile.economy.drainMitigation : 1.0);
 
   const network = assignTrafficNetwork({
     bridgeSite: site,
@@ -40,15 +42,16 @@ export function buildCityRenderSnapshot(
     widenW2Exit: policy.widenW2Exit && state.year >= 2,
     assetHealth: state.H_infra,
     effectiveFloodSeverity: effFlood,
-    populationRatio: state.pop / 240000,
+    populationRatio: state.pop / profile.economy.popScaleRef,
+    mapId,
   });
 
-  const wards = (cityData.wards as WardConfig[]).map((w) => {
+  const wards = (profile.wards as WardConfig[]).map((w) => {
     const gdpGrowthScale = Number(
-      clamp((state.GDP / 6800) * (0.85 + w.gdpShare), 0.75, 2.4).toFixed(2),
+      clamp((state.GDP / profile.economy.gdpScaleRef) * (0.85 + w.gdpShare), 0.75, 2.4).toFixed(2),
     );
     const popDensityNorm = Number(
-      clamp((state.pop / 240000) * (w.popShare / 0.217), 0.2, 1.0).toFixed(2),
+      clamp((state.pop / profile.economy.popScaleRef) * (w.popShare / 0.217), 0.2, 1.0).toFixed(2),
     );
     const roadHealthNorm = Number(
       clamp(state.H_infra / 100, 0.15, 0.95).toFixed(2),
@@ -142,7 +145,7 @@ export function buildCityRenderSnapshot(
       isDetour: e.isDetour,
     })),
     bridges: { siteA: siteAStatus, siteB: siteBStatus },
-    agencyClashPolygons: (cityData.agencyZones as AgencyZone[]).map((z) => ({
+    agencyClashPolygons: (profile.agencyZones as AgencyZone[]).map((z) => ({
       zoneId: z.id,
       agency: z.agency,
       activeClash: alignment.clashedZoneIds.includes(z.id),
