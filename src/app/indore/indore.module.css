@@ -1,4 +1,4 @@
-﻿.root {
+.root {
   background: #f8f9f6;
   color: #233e3b;
   font-size: 13px;
@@ -49,9 +49,269 @@
   height: 100%;
 }
 .panel {
-  padding: 22px;
+  padding: 20px;
   overflow: auto;
   background: white;
+  border-left: 1px solid #d4ded7;
+}
+.tabs {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 4px;
+  margin-bottom: 14px;
+  background: #eef3f0;
+  padding: 4px;
+  border-radius: 8px;
+}
+.tabs button {
+  justify-content: center;
+  border: 0;
+  background: transparent;
+  font-size: 11.5px;
+  padding: 7px 6px;
+}
+.timelineRow {
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+  gap: 4px;
+}
+.timelineRow button {
+  justify-content: center;
+  font-size: 11px;
+  padding: 6px 2px;
+}
+.fullSelect {
+  width: 100%;
+  font-size: 12px;
+}
+.rampWrap {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 6px;
+  font-size: 10.5px;
+  color: #556b62;
+}
+.rampBar {
+  flex: 1;
+  height: 7px;
+  border-radius: 4px;
+  background: linear-gradient(90deg, #29b86b 0%, #f0db2e 33%, #f58a1f 66%, #d63329 100%);
+}
+.rowBetween {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 6px;
+}
+.miniBtn {
+  padding: 4px 8px !important;
+  font-size: 11px !important;
+  gap: 4px !important;
+}
+.wardGrid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 5px;
+}
+.wardChip {
+  justify-content: flex-start;
+  font-size: 11.5px;
+  padding: 6px 8px;
+  background: #f6f8f6;
+}
+.wardChip[aria-pressed="true"] {
+  background: #1f4f3c;
+  color: white;
+}
+.wardCard {
+  margin: 12px 0;
+  padding-top: 10px;
+  border-top: 1px solid #e0e8e2;
+}
+.wardCardHead {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 6px;
+}
+.wardCardHead strong {
+  display: block;
+  font-size: 13.5px;
+  color: #1c3b32;
+}
+.wardCardHead small {
+  font-size: 11px;
+  color: #566d63;
+}
+.wardBadge {
+  display: inline-grid;
+  place-items: center;
+  min-width: 34px;
+  height: 30px;
+  border-radius: 7px;
+  color: white;
+  font-weight: 700;
+  font-size: 12px;
+}
+.wardDesc {
+  font-size: 11.5px !important;
+  margin: 4px 0 10px !important;
+}
+.layerGrid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 5px;
+  margin: 8px 0 12px;
+}
+.layerGrid button {
+  justify-content: center;
+  font-size: 11px;
+  padding: 6px 4px;
+}
+.cmpTable {
+  margin-top: 8px;
+  font-size: 11.5px;
+}
+.simPanel p {
+  font-size: 12px;
+  margin: 4px 0 12px;
+}
+.ctrlGroup {
+  margin: 12px 0;
+}
+.ctrlLabel {
+  display: block;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #416954;
+  margin-bottom: 6px;
+}
+.seg {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+}
+.seg button {
+  justify-content: center;
+  font-size: 12px;
+  padding: 7px 6px;
+}
+.toggleRow {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 6px;
+  margin: 12px 0 4px;
+}
+.toggleRow button {
+  justify-content: center;
+  font-size: 11.5px;
+  padding: 7px 4px;
+  gap: 5px;
+}
+.statGrid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  margin: 8px 0 12px;
+}
+.statCard {
+  background: #f5f8f6;
+  border: 1px solid #e0e8e2;
+  border-radius: 7px;
+  padding: 8px 9px;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+.statCard small {
+  font-size: 10px;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: #546d63;
+}
+.statCard strong {
+  font-size: 14px;
+  color: #1c3a32;
+}
+.badgeGreen,
+.badgeYellow,
+.badgeAmber,
+.badgeRed {
+  font-size: 11.5px;
+  font-weight: 700;
+  padding: 2px 6px;
+  border-radius: 5px;
+  width: fit-content;
+}
+.badgeGreen {
+  background: #e1f5e8;
+  color: #186a3b;
+}
+.badgeYellow {
+  background: #fcf4d6;
+  color: #8a6400;
+}
+.badgeAmber {
+  background: #fde8d6;
+  color: #a34c00;
+}
+.badgeRed {
+  background: #fae0de;
+  color: #a12720;
+}
+.vehicleList {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+  margin: 8px 0 12px;
+}
+.vehRow {
+  width: 100%;
+  justify-content: flex-start;
+  font-size: 12px;
+  padding: 7px 10px;
+  background: #f6f8f6;
+}
+.vehRow b {
+  margin-left: auto;
+  font-variant-numeric: tabular-nums;
+}
+.vehRow[aria-pressed="true"] {
+  background: #eef4f0;
+  color: #1f3c34;
+  border-color: #9cb9a9;
+}
+.vehRow[aria-pressed="false"] {
+  opacity: 0.52;
+  background: white;
+  color: #576964;
+}
+.vehRow:hover {
+  background: #205942;
+  color: white;
+}
+.dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+.metaNote {
+  font-size: 11px !important;
+  color: #5a7069 !important;
+  border-top: 1px solid #e2e8e4;
+  padding-top: 10px;
+}
+.legendGroupLabel {
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: #4f675f;
+  margin-right: 4px;
 }
 .panel h1 {
   font: normal 32px Georgia;

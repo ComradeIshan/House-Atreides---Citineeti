@@ -1,6 +1,29 @@
-﻿import * as T from "three";
+import * as T from "three";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
-import { model, palette, street } from "./model";
+import type { WardId } from "../engine/types";
+import { palette, street } from "./model";
+import {
+  createIndoreScene,
+  DEFAULT_LAYERS,
+  DEFAULT_VEHICLE_VISIBILITY,
+  type LayerVisibility,
+  type MapVisualMode,
+  type VehicleVisibility,
+} from "./scene";
+import {
+  IndoreSimulation,
+  type DensityPreset,
+  type SimSpeed,
+  type SimStats,
+} from "./sim";
+import {
+  computeCityEconomy,
+  INDORE_WARDS,
+  WARD_BY_ID,
+  wardForPoint,
+  type CityEconomyBundle,
+  type HeatmapMode,
+} from "./wards";
 import type { City, Point } from "./geo";
 import { snap, type Graph } from "./network";
 import type { Result } from "./traffic";
@@ -10,35 +33,88 @@ export type View = {
   traffic?: Result;
   labels: boolean;
   picking: boolean;
+  visualMode: MapVisualMode;
+  layers: LayerVisibility;
+  visibility: VehicleVisibility;
+  heatmapMode: HeatmapMode;
+  selectedWard: WardId | null;
+  economy: CityEconomyBundle;
+  cinematic: boolean;
 };
+
+export type SimControlState = {
+  running: boolean;
+  speed: SimSpeed;
+  density: DensityPreset;
+  pedestrianDensity: DensityPreset;
+  signalsEnabled: boolean;
+  pedestriansEnabled: boolean;
+};
+
+type BadgeRect = {
+  id: WardId;
+  x: number;
+  y: number;
+  w: number;
+  h: number;
+};
+
 export function createMap(
   host: HTMLDivElement,
   city: City,
   g: Graph,
   pick: (id: number) => void,
+  onStats?: (stats: SimStats) => void,
+  onCinematicStop?: () => void,
+  onSelectWard?: (wardId: WardId) => void,
 ) {
-  const canvas = document.createElement("canvas"),
-    ctx = canvas.getContext("2d")!;
+  const canvas = document.createElement("canvas");
+  const ctx = canvas.getContext("2d")!;
   let renderer: T.WebGLRenderer | undefined;
   try {
-    renderer = new T.WebGLRenderer({ antialias: true });
+    renderer = new T.WebGLRenderer({
+      antialias: true,
+      powerPreference: "high-performance",
+    });
+    renderer.toneMapping = T.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.08;
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = T.PCFSoftShadowMap;
+    renderer.outputColorSpace = T.SRGBColorSpace;
   } catch {
-    /* Canvas fallback */
+    /* Canvas2D fallback */
   }
-  const world = renderer && model(city);
+
+  const sim = new IndoreSimulation(g, city.ways, {
+    density: "medium",
+    pedestrianDensity: "medium",
+    signalsEnabled: true,
+    pedestriansEnabled: true,
+  });
+
+  const world = renderer ? createIndoreScene(city, sim) : undefined;
   if (renderer) host.append(renderer.domElement);
   host.append(canvas);
-  const camera = new T.PerspectiveCamera(43, 1, 1, 120000);
+
+  const camera = new T.PerspectiveCamera(44, 1, 2, 120000);
   const controls = new OrbitControls(camera, canvas);
   controls.screenSpacePanning = false;
+  controls.enableDamping = true;
+  controls.dampingFactor = 0.08;
+  controls.rotateSpeed = 0.65;
+  controls.panSpeed = 0.9;
+  controls.zoomSpeed = 1.05;
   controls.mouseButtons.LEFT = T.MOUSE.PAN;
   controls.mouseButtons.RIGHT = T.MOUSE.ROTATE;
   controls.touches.ONE = T.TOUCH.PAN;
   controls.touches.TWO = T.TOUCH.DOLLY_ROTATE;
-  controls.minDistance = 80;
-  controls.maxDistance = 80000;
-  controls.maxPolarAngle = renderer ? 1.27 : 0.0001;
+  controls.minDistance = 55;
+  controls.maxDistance = 12000;
+  controls.maxPolarAngle = renderer ? 1.44 : 0.0001;
+  controls.minPolarAngle = renderer ? 0.08 : 0.0001;
+
   const names = [
+    // Major landmarks and institutions
     "Gandhi Hall",
     "Gopal Mandir",
     "Central Mall",
@@ -47,6 +123,8 @@ export function createMap(
     "Central Library",
     "Tata industry",
     "Rajwada Square",
+    
+    // Major roads and infrastructure
     "Bhawarkuwa Road",
     "Kanh River",
     "Jawahar Marg",
@@ -54,6 +132,16 @@ export function createMap(
     "Rajkumar Bridge",
     "Shastri Flyover",
     "Gandhi Pratima Square",
+    "M.G.ROAD",
+    "RNT Marg",
+    
+    // Additional landmarks
+    "Neelkamal Fabric Mall",
+    "Cinepixel",
+    "SGSITS",
+    "Saraswati River",
+    "Dhar Road",
+    "Annapurna Road",
   ];
   const labels = new Map<string, Point>();
   for (const a of city.areas)
@@ -61,10 +149,43 @@ export function createMap(
   for (const w of city.ways)
     if (names.includes(w.t.name) && !labels.has(w.t.name))
       labels.set(w.t.name, w.path[Math.floor(w.path.length / 2)]);
-  let w = 1,
-    h = 1,
-    frame = 0,
-    state: View = { points: [], labels: true, picking: false };
+
+  let w = 1;
+  let h = 1;
+  let rafId = 0;
+  let disposed = false;
+  let lastTime = performance.now();
+  let elapsed = 0;
+  let lastStatsPush = 0;
+  let badgeRects: BadgeRect[] = [];
+
+  let state: View = {
+    points: [],
+    labels: true,
+    picking: false,
+    visualMode: "simulation",
+    layers: { ...DEFAULT_LAYERS },
+    visibility: { ...DEFAULT_VEHICLE_VISIBILITY },
+    heatmapMode: "off",
+    selectedWard: null,
+    economy: computeCityEconomy(5, "optimal"),
+    cinematic: false,
+  };
+
+  let camGoal: {
+    target: T.Vector3;
+    position: T.Vector3;
+  } | null = null;
+  let cinematicAngle = 0.6;
+
+  controls.addEventListener("start", () => {
+    camGoal = null;
+    if (state.cinematic) {
+      state = { ...state, cinematic: false };
+      onCinematicStop?.();
+    }
+  });
+
   const vector = new T.Vector3();
   function screen(p: Point, y = 0): Point {
     vector.set(p[0], y, p[1]).project(camera);
@@ -81,16 +202,28 @@ export function createMap(
     ctx.lineWidth = width;
     ctx.stroke();
   }
-  function draw() {
-    frame = 0;
+
+  function roundedRect(x: number, y: number, rw: number, rh: number, r: number) {
+    ctx.beginPath();
+    ctx.moveTo(x + r, y);
+    ctx.lineTo(x + rw - r, y);
+    ctx.quadraticCurveTo(x + rw, y, x + rw, y + r);
+    ctx.lineTo(x + rw, y + rh - r);
+    ctx.quadraticCurveTo(x + rw, y + rh, x + rw - r, y + rh);
+    ctx.lineTo(x + r, y + rh);
+    ctx.quadraticCurveTo(x, y + rh, x, y + rh - r);
+    ctx.lineTo(x, y + r);
+    ctx.quadraticCurveTo(x, y, x + r, y);
+    ctx.closePath();
+  }
+
+  function drawOverlay() {
     camera.updateMatrixWorld();
     ctx.clearRect(0, 0, w, h);
     const range = controls.getDistance();
-    if (renderer && world) {
-      world.walls.visible = range < 5500;
-      renderer.render(world.scene, camera);
-    } else {
-      ctx.fillStyle = "#d8dfd9";
+
+    if (!renderer || !world) {
+      ctx.fillStyle = "#e8e3d6";
       ctx.fillRect(0, 0, w, h);
       for (const a of city.areas) {
         ctx.beginPath();
@@ -105,8 +238,25 @@ export function createMap(
       }
       for (const way of city.ways)
         line(way.path, street(way.t), Math.max(1, (6 * h) / range));
+      for (const v of sim.vehicles) {
+        if (!state.layers.vehicles || !state.visibility[v.kind]) continue;
+        const [x, y] = screen([v.x, v.z]);
+        if (x < -10 || x > w + 10 || y < -10 || y > h + 10) continue;
+        ctx.fillStyle = v.waiting
+          ? "#d93829"
+          : v.kind === "bus"
+            ? "#235963"
+            : v.kind === "truck"
+              ? "#9e5d38"
+              : v.kind === "auto"
+                ? "#d8a81c"
+                : "#2d383c";
+        ctx.fillRect(x - 2, y - 2, v.kind === "bus" || v.kind === "truck" ? 6 : 4, 4);
+      }
     }
+
     ctx.lineCap = "round";
+    // Static bridge study V/C overlay (Baseline / Proposal)
     if (state.traffic) {
       const { flow, vc } = state.traffic;
       for (let tier = 0; tier < 3; tier++) {
@@ -114,73 +264,238 @@ export function createMap(
         g.edges.forEach((e, i) => {
           if (!flow[i] || (vc[i] >= 1 ? 2 : vc[i] >= 0.7 ? 1 : 0) !== tier)
             return;
-          const a = screen(g.points[e.from]),
-            b = screen(g.points[e.to]);
+          const a = screen(g.points[e.from], 0.8);
+          const b = screen(g.points[e.to], 0.8);
           if (a.every(Number.isFinite) && b.every(Number.isFinite)) {
             ctx.moveTo(...a);
             ctx.lineTo(...b);
           }
         });
-        ctx.lineWidth = tier + 2;
+        ctx.lineWidth = tier + 2.5;
         ctx.strokeStyle = ["#168474", "#e09b21", "#d14d38"][tier];
         ctx.stroke();
       }
     }
+
+    // Crisp floating pill-style Six-Ward badges (inspired by reference image)
+    badgeRects = [];
+    if (state.layers.wards || state.heatmapMode !== "off") {
+      ctx.font = "600 11.5px Inter Variable, Arial, sans-serif";
+      ctx.textBaseline = "middle";
+      for (const wDef of INDORE_WARDS) {
+        const [sx, sy] = screen(wDef.centroid, 46);
+        if (vector.z > 1 || sx < 40 || sx > w - 40 || sy < 24 || sy > h - 24)
+          continue;
+        const isSel = state.selectedWard === wDef.id;
+        const code = wDef.id;
+        const title = wDef.shortName;
+        const sub =
+          state.heatmapMode === "land_projected" || state.heatmapMode === "land_current"
+            ? ` ${state.economy.wards[wDef.id].landValueProjectedIndex.toFixed(0)}`
+            : state.heatmapMode === "land_change"
+              ? ` +${state.economy.wards[wDef.id].landValueChangePct.toFixed(0)}%`
+              : "";
+        const label = `${title}${sub}`;
+        const codeW = 28;
+        const textW = ctx.measureText(label).width;
+        const bw = codeW + textW + 18;
+        const bh = 25;
+        const bx = sx - bw / 2;
+        const by = sy - bh / 2;
+
+        // Subtle drop shadow + pointer stem
+        ctx.strokeStyle = isSel ? wDef.color : "rgba(40,52,48,0.45)";
+        ctx.lineWidth = 1.5;
+        ctx.beginPath();
+        ctx.moveTo(sx, by + bh);
+        ctx.lineTo(sx, by + bh + 12);
+        ctx.stroke();
+
+        ctx.fillStyle = isSel ? "#1d4536" : "rgba(255,254,249,0.95)";
+        ctx.shadowColor = "rgba(32,42,38,0.18)";
+        ctx.shadowBlur = 7;
+        ctx.shadowOffsetY = 2;
+        roundedRect(bx, by, bw, bh, 7);
+        ctx.fill();
+        ctx.shadowBlur = 0;
+        ctx.shadowOffsetY = 0;
+
+        ctx.strokeStyle = isSel ? wDef.color : "rgba(210,204,190,0.9)";
+        ctx.lineWidth = isSel ? 2 : 1;
+        ctx.stroke();
+
+        ctx.textAlign = "left";
+        ctx.fillStyle = isSel ? "#ffffff" : wDef.color;
+        ctx.font = "700 11px Inter Variable, Arial, sans-serif";
+        ctx.fillText(code, bx + 8, sy + 0.5);
+
+        ctx.fillStyle = isSel ? "#edf3ef" : "#243b38";
+        ctx.font = "600 11.5px Inter Variable, Arial, sans-serif";
+        ctx.fillText(label, bx + codeW + 6, sy + 0.5);
+
+        badgeRects.push({ id: wDef.id, x: bx, y: by, w: bw, h: bh });
+      }
+      ctx.textBaseline = "alphabetic";
+    }
+
+    // Landmark labels (shown when closer or zoomed in so view stays clean)
     ctx.textAlign = "center";
-    ctx.font = "600 12px Arial";
+    ctx.font = "600 11px Inter Variable, Arial, sans-serif";
     const used: Point[] = [];
-    if (state.labels)
+    if (state.labels && range < 2800) {
       for (const [name, p] of labels) {
-        const [x, y] = screen(p, 8);
+        const [x, y] = screen(p, 12);
         if (
           vector.z > 1 ||
-          x < 45 ||
-          x > w - 45 ||
+          x < 48 ||
+          x > w - 48 ||
           y < 18 ||
           y > h - 18 ||
-          used.some(([u, v]) => Math.abs(u - x) < 150 && Math.abs(v - y) < 28)
+          used.some(([u, v]) => Math.abs(u - x) < 145 && Math.abs(v - y) < 26) ||
+          badgeRects.some(
+            (b) => x > b.x - 30 && x < b.x + b.w + 30 && y > b.y - 14 && y < b.y + b.h + 18,
+          )
         )
           continue;
         used.push([x, y]);
         ctx.lineWidth = 4;
-        ctx.strokeStyle = "#ffffffec";
+        ctx.strokeStyle = "rgba(255,255,255,0.95)";
         ctx.strokeText(name, x, y);
-        ctx.fillStyle = "#243c42";
+        ctx.fillStyle = "#2a3836";
+        ctx.fillText(name, x, y);
+        ctx.fillStyle = "#20383a";
         ctx.fillText(name, x, y);
       }
+    }
+
+    // Drawn bridge proposal A → B alignment
     const path = state.points.map((i) => g.points[i]);
     if (path.length === 2) {
       line(path, "white", 8);
       line(path, "#5842bd", 5);
     }
     path.forEach((p, i) => {
-      const [x, y] = screen(p);
+      const [x, y] = screen(p, 4);
       ctx.beginPath();
       ctx.arc(x, y, 13, 0, Math.PI * 2);
       ctx.fillStyle = "#5842bd";
       ctx.fill();
+      ctx.lineWidth = 2;
+      ctx.strokeStyle = "white";
+      ctx.stroke();
       ctx.fillStyle = "white";
       ctx.fillText(i ? "B" : "A", x, y + 4);
     });
   }
-  function schedule() {
-    if (!frame) frame = requestAnimationFrame(draw);
-  }
-  controls.addEventListener("change", schedule);
-  function view(mode: "Plan" | "3D" | "Reset" | string) {
-    const reset = mode === "Reset";
-    const focus = labels.get(mode);
-    if (reset) controls.target.set(0, 0, 0);
-    if (focus) controls.target.set(focus[0], 0, focus[1]);
-    const d = focus ? 750 : reset ? 3400 : controls.getDistance();
-    camera.position
-      .set(0, 1, mode === "Plan" || !renderer ? 0 : 0.77)
-      .normalize()
-      .multiplyScalar(d)
-      .add(controls.target);
+
+  function animate(now: number) {
+    if (disposed) return;
+    rafId = requestAnimationFrame(animate);
+    const dt = Math.min(0.05, Math.max(0.001, (now - lastTime) / 1000));
+    lastTime = now;
+    elapsed += dt;
+
+    sim.step(dt);
+
+    if (camGoal) {
+      const k = 1 - Math.exp(-dt * 4.2);
+      controls.target.lerp(camGoal.target, k);
+      camera.position.lerp(camGoal.position, k);
+      if (
+        controls.target.distanceTo(camGoal.target) < 1.5 &&
+        camera.position.distanceTo(camGoal.position) < 2.5
+      ) {
+        camGoal = null;
+      }
+    } else if (state.cinematic && renderer) {
+      cinematicAngle += dt * 0.08;
+      const r = 1750 + Math.sin(cinematicAngle * 0.6) * 240;
+      const hCam = 720 + Math.cos(cinematicAngle * 0.45) * 110;
+      controls.target.set(
+        Math.sin(cinematicAngle * 0.35) * 180,
+        0,
+        Math.cos(cinematicAngle * 0.35) * 140,
+      );
+      camera.position.set(
+        controls.target.x + Math.sin(cinematicAngle) * r,
+        hCam,
+        controls.target.z + Math.cos(cinematicAngle) * r,
+      );
+    }
+
     controls.update();
-    schedule();
+
+    if (renderer && world) {
+      const dist = controls.getDistance();
+      world.setSunShadowTarget(controls.target.x, controls.target.z);
+      world.sync(
+        sim,
+        state.visualMode,
+        state.layers,
+        state.visibility,
+        state.heatmapMode,
+        state.selectedWard,
+        state.economy,
+        dist,
+        elapsed,
+      );
+      renderer.render(world.scene, camera);
+    }
+    drawOverlay();
+
+    if (onStats && now - lastStatsPush > 260) {
+      lastStatsPush = now;
+      onStats(sim.getStats());
+    }
   }
+
+  function view(mode: "Plan" | "3D" | "Street" | "Reset" | string) {
+    const reset = mode === "Reset";
+    const isStreet = mode === "Street";
+    const focus = labels.get(mode);
+    const target = reset
+      ? new T.Vector3(100, 0, -40)
+      : focus
+        ? new T.Vector3(focus[0], 0, focus[1])
+        : controls.target.clone();
+
+    const dist = focus
+      ? 380
+      : isStreet
+        ? 220
+        : reset
+          ? 2480
+          : Math.min(3400, controls.getDistance());
+
+    const elev =
+      mode === "Plan" || !renderer
+        ? new T.Vector3(0, 1, 0.02)
+        : isStreet
+          ? new T.Vector3(0.45, 0.42, 0.78)
+          : focus
+            ? new T.Vector3(0.32, 0.56, 0.74)
+            : new T.Vector3(0.24, 0.64, 0.74);
+
+    const position = elev.normalize().multiplyScalar(dist).add(target);
+    if (elapsed < 0.05 && reset) {
+      controls.target.copy(target);
+      camera.position.copy(position);
+      controls.update();
+      camGoal = null;
+    } else {
+      camGoal = { target, position };
+    }
+  }
+
+  function focusWard(wardId: WardId) {
+    const wDef = WARD_BY_ID[wardId];
+    if (!wDef) return;
+    const target = new T.Vector3(wDef.centroid[0], 0, wDef.centroid[1]);
+    const dist = 1050;
+    const elev = new T.Vector3(0.26, 0.62, 0.74).normalize();
+    camGoal = { target, position: elev.multiplyScalar(dist).add(target) };
+  }
+
   function resize() {
     w = host.clientWidth || 1;
     h = host.clientHeight || 1;
@@ -192,22 +507,46 @@ export function createMap(
     canvas.width = w * ratio;
     canvas.height = h * ratio;
     ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
-    schedule();
   }
+
   const observer = new ResizeObserver(resize);
   observer.observe(host);
   resize();
   view("Reset");
+
   let down: Point = [0, 0];
   canvas.onpointerdown = (e) => {
     down = [e.clientX, e.clientY];
   };
-  canvas.onclick = (e) => {
-    if (
-      !state.picking ||
-      Math.hypot(e.clientX - down[0], e.clientY - down[1]) > 5
-    )
+  canvas.onpointermove = (e) => {
+    if (state.picking) {
+      canvas.style.cursor = "crosshair";
       return;
+    }
+    const overBadge = badgeRects.some(
+      (b) => e.offsetX >= b.x && e.offsetX <= b.x + b.w && e.offsetY >= b.y && e.offsetY <= b.y + b.h,
+    );
+    canvas.style.cursor = overBadge ? "pointer" : "grab";
+  };
+  canvas.onclick = (e) => {
+    if (Math.hypot(e.clientX - down[0], e.clientY - down[1]) > 5) return;
+
+    // 1. Check pill ward badges first when not drawing a bridge
+    if (!state.picking) {
+      for (const b of badgeRects) {
+        if (
+          e.offsetX >= b.x &&
+          e.offsetX <= b.x + b.w &&
+          e.offsetY >= b.y &&
+          e.offsetY <= b.y + b.h
+        ) {
+          onSelectWard?.(b.id);
+          focusWard(b.id);
+          return;
+        }
+      }
+    }
+
     const ray = new T.Raycaster();
     ray.setFromCamera(
       new T.Vector2((e.offsetX / w) * 2 - 1, 1 - (e.offsetY / h) * 2),
@@ -217,21 +556,46 @@ export function createMap(
       new T.Plane(new T.Vector3(0, 1, 0)),
       new T.Vector3(),
     );
-    pick(hit ? snap(g, [hit.x, hit.z]) : -1);
+    if (!hit) return;
+
+    if (state.picking) {
+      pick(snap(g, [hit.x, hit.z]));
+    } else if (state.layers.wards || state.heatmapMode !== "off") {
+      onSelectWard?.(wardForPoint(hit.x, hit.z));
+    }
   };
+
+  onStats?.(sim.getStats());
+  rafId = requestAnimationFrame(animate);
+
   return {
     view,
+    focusWard,
     places: [...labels.keys()],
     fallback: !renderer,
+    sim,
+    applySimControls(ctrl: SimControlState) {
+      sim.running = ctrl.running;
+      sim.speedMultiplier = ctrl.speed;
+      sim.signalsEnabled = ctrl.signalsEnabled;
+      sim.pedestriansEnabled = ctrl.pedestriansEnabled;
+      sim.setDensity(ctrl.density);
+      sim.setPedestrianDensity(ctrl.pedestrianDensity);
+      onStats?.(sim.getStats());
+    },
+    resetSim() {
+      sim.reset();
+      onStats?.(sim.getStats());
+    },
     update(next: View) {
       state = next;
       canvas.style.cursor = state.picking ? "crosshair" : "grab";
-      schedule();
     },
     dispose() {
+      disposed = true;
       observer.disconnect();
       controls.dispose();
-      cancelAnimationFrame(frame);
+      cancelAnimationFrame(rafId);
       world?.dispose();
       renderer?.dispose();
       host.replaceChildren();
