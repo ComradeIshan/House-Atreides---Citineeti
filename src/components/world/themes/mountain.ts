@@ -1,6 +1,7 @@
 import * as T from "three";
 import { centers, paths, river, type Pt } from "../plan";
 import { createBuilder } from "./helpers";
+import { buildOuterRing, EXP_CENTER_X, EXP_DEPTH, EXP_WIDTH } from "./surround";
 import type { ThemeBuildResult, ThemeConfig, ThemeMeta } from "./types";
 
 const stoneWall = ["#dcd5c9", "#cfc6b6", "#e6dfd2", "#c8bfb0", "#b8afa0"];
@@ -83,7 +84,7 @@ export const mountainMeta: ThemeMeta = {
   waterHalfWidth: gorgeHalfWidth,
 };
 
-function buildMountain(_hero: boolean): ThemeBuildResult {
+function buildMountain(_hero: boolean, expanded: boolean): ThemeBuildResult {
   const group = new T.Group();
   const {
     rand,
@@ -156,7 +157,7 @@ function buildMountain(_hero: boolean): ThemeBuildResult {
 
   // Gorge river animated surface
   const waterways = new T.Mesh(
-    new T.PlaneGeometry(600, 128, 100, 10).rotateX(-Math.PI / 2),
+    new T.PlaneGeometry(expanded ? EXP_WIDTH : 600, expanded ? 220 : 128, expanded ? 120 : 100, 10).rotateX(-Math.PI / 2),
     new T.MeshStandardMaterial({
       color: "#2d7ca3",
       roughness: 0.25,
@@ -165,7 +166,7 @@ function buildMountain(_hero: boolean): ThemeBuildResult {
       opacity: 0.84,
     }),
   );
-  waterways.position.set(390, -7, 389);
+  waterways.position.set(EXP_CENTER_X, -7, 389);
   group.add(waterways);
 
   // Ward lots at exact fixed locations
@@ -351,6 +352,22 @@ function buildMountain(_hero: boolean): ThemeBuildResult {
     add(615, 330 + j * 19, 7.4, 9, 17, 1, "#d9d4c5");
   }
 
+  if (expanded) {
+    buildOuterRing({
+      style: "mountain",
+      waterZ: gorgeZ,
+      waterHalfWidth: gorgeHalfWidth,
+      rand,
+      pick,
+      box,
+      round,
+      tree,
+      spire,
+      add,
+      road,
+    });
+  }
+
   const meshes = flushBatches(
     group,
     [box, tree, round, spire, detailBox],
@@ -387,7 +404,7 @@ function buildMountain(_hero: boolean): ThemeBuildResult {
 
 export const mountainTheme: ThemeConfig = {
   meta: mountainMeta,
-  bounds: [90, 690, 110, 610],
-  shadowExtent: 485,
+  bounds: [-210, 990, -140, 860],
+  shadowExtent: Math.max(EXP_WIDTH, EXP_DEPTH) * 0.62,
   build: buildMountain,
 };

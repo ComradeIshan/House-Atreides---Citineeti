@@ -1,6 +1,7 @@
 import * as T from "three";
 import { centers, names, paths, river, type Pt } from "../plan";
 import { createBuilder } from "./helpers";
+import { buildOuterRing, EXP_CENTER_X, EXP_DEPTH, EXP_WIDTH } from "./surround";
 import type { ThemeBuildResult, ThemeConfig, ThemeMeta } from "./types";
 
 const clay = [
@@ -67,7 +68,7 @@ export const cityMeta: ThemeMeta = {
   waterHalfWidth: () => 33,
 };
 
-function buildCity(_hero: boolean): ThemeBuildResult {
+function buildCity(_hero: boolean, expanded: boolean): ThemeBuildResult {
   const group = new T.Group();
   const { rand, pick, box, round, tree, spire, add, line, flushBatches } =
     createBuilder(25);
@@ -108,7 +109,7 @@ function buildCity(_hero: boolean): ThemeBuildResult {
   }
 
   const waterways = new T.Mesh(
-    new T.PlaneGeometry(600, 140, 100, 12).rotateX(-Math.PI / 2),
+    new T.PlaneGeometry(expanded ? EXP_WIDTH : 600, expanded ? 220 : 140, expanded ? 120 : 100, 12).rotateX(-Math.PI / 2),
     new T.MeshStandardMaterial({
       color: "#519fa5",
       roughness: 0.36,
@@ -116,7 +117,7 @@ function buildCity(_hero: boolean): ThemeBuildResult {
       opacity: 0.78,
     }),
   );
-  waterways.position.set(390, -6, 389);
+  waterways.position.set(EXP_CENTER_X, -6, 389);
   group.add(waterways);
 
   const lots: [number, number, number, number, number][] = [
@@ -380,6 +381,37 @@ function buildCity(_hero: boolean): ThemeBuildResult {
     add(627, 246 + j * 14, 6, 16, 14, 3, "#897565", spire);
   }
 
+  if (expanded) {
+    buildOuterRing({
+      style: "city",
+      waterZ: river,
+      waterHalfWidth: () => 33,
+      rand,
+      pick,
+      box,
+      round,
+      tree,
+      spire,
+      add,
+      road: (ps, w, curb, asphalt, dash) => {
+        for (let i = 1; i < ps.length; i++) {
+          const a = ps[i - 1],
+            b = ps[i],
+            d = Math.hypot(b[0] - a[0], b[1] - a[1]);
+          if (d < 0.01) continue;
+          line(a, b, 0.3, w + 3, 0.52, curb ?? "#eee1cb");
+          line(a, b, 0.84, w, 0.4, asphalt ?? "#777973");
+          const at = (k: number): Pt => [
+            a[0] + ((b[0] - a[0]) * k) / d,
+            a[1] + ((b[1] - a[1]) * k) / d,
+          ];
+          for (let k = 1; k < d - 3; k += 12)
+            line(at(k), at(k + 4), 1.26, 0.62, 0.09, dash ?? "#f3e4b5");
+        }
+      },
+    });
+  }
+
   const meshes = flushBatches(group, [box, tree, round, spire], detailObjects);
   const tintTargets = meshes.filter((m) => m.batch === box);
 
@@ -404,7 +436,7 @@ function buildCity(_hero: boolean): ThemeBuildResult {
 
 export const cityTheme: ThemeConfig = {
   meta: cityMeta,
-  bounds: [90, 690, 110, 610],
-  shadowExtent: 475,
+  bounds: [-210, 990, -140, 860],
+  shadowExtent: Math.max(EXP_WIDTH, EXP_DEPTH) * 0.62,
   build: buildCity,
 };

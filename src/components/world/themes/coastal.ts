@@ -1,6 +1,7 @@
 import * as T from "three";
 import { centers, paths, river, type Pt } from "../plan";
 import { createBuilder } from "./helpers";
+import { buildOuterRing, EXP_CENTER_X, EXP_DEPTH, EXP_WIDTH } from "./surround";
 import type { ThemeBuildResult, ThemeConfig, ThemeMeta } from "./types";
 
 const coastalWall = [
@@ -98,7 +99,7 @@ export const coastalMeta: ThemeMeta = {
   waterHalfWidth: estuaryHalfWidth,
 };
 
-function buildCoastal(_hero: boolean): ThemeBuildResult {
+function buildCoastal(_hero: boolean, expanded: boolean): ThemeBuildResult {
   const group = new T.Group();
   const {
     rand,
@@ -213,7 +214,7 @@ function buildCoastal(_hero: boolean): ThemeBuildResult {
 
   // Animated estuary water plane
   const waterways = new T.Mesh(
-    new T.PlaneGeometry(600, 175, 100, 14).rotateX(-Math.PI / 2),
+    new T.PlaneGeometry(expanded ? EXP_WIDTH : 600, expanded ? 480 : 175, expanded ? 120 : 100, 14).rotateX(-Math.PI / 2),
     new T.MeshStandardMaterial({
       color: "#337c96",
       roughness: 0.28,
@@ -222,7 +223,7 @@ function buildCoastal(_hero: boolean): ThemeBuildResult {
       opacity: 0.82,
     }),
   );
-  waterways.position.set(390, -6, 389);
+  waterways.position.set(EXP_CENTER_X, -6, 389);
   group.add(waterways);
 
   // Lots anchored inside identical ward zones
@@ -431,6 +432,22 @@ function buildCoastal(_hero: boolean): ThemeBuildResult {
     if (Math.abs(z - estuaryZ(670)) > 48) plant(678, z, 0.78);
   }
 
+  if (expanded) {
+    buildOuterRing({
+      style: "coastal",
+      waterZ: estuaryZ,
+      waterHalfWidth: estuaryHalfWidth,
+      rand,
+      pick,
+      box,
+      round,
+      tree,
+      spire,
+      add,
+      road,
+    });
+  }
+
   const meshes = flushBatches(
     group,
     [box, tree, round, spire, detailBox],
@@ -462,7 +479,7 @@ function buildCoastal(_hero: boolean): ThemeBuildResult {
 
 export const coastalTheme: ThemeConfig = {
   meta: coastalMeta,
-  bounds: [90, 690, 110, 610],
-  shadowExtent: 475,
+  bounds: [-210, 990, -140, 860],
+  shadowExtent: Math.max(EXP_WIDTH, EXP_DEPTH) * 0.62,
   build: buildCoastal,
 };

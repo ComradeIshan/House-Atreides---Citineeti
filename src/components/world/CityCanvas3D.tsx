@@ -71,7 +71,7 @@ function start(el: HTMLDivElement, initialProps: Props) {
   }
 
   const controls = new OrbitControls(cam, renderer.domElement);
-  controls.minZoom = 0.45;
+  controls.minZoom = 0.35;
   controls.maxZoom = 4.5;
   controls.minPolarAngle = 0.12;
   controls.maxPolarAngle = 1.32;
@@ -468,7 +468,7 @@ function start(el: HTMLDivElement, initialProps: Props) {
 
     // LOD: hide micro-detail objects when zoomed far out
     if (activeBuild && activeBuild.detailObjects.length > 0) {
-      const showDetail = cam.zoom >= (currentProps.expanded ? 0.55 : 0.75);
+      const showDetail = cam.zoom >= (currentProps.expanded ? 0.5 : 0.75);
       for (const obj of activeBuild.detailObjects) {
         if (obj.visible !== showDetail) obj.visible = showDetail;
       }

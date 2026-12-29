@@ -174,6 +174,7 @@ function Cockpit() {
               snap={beat < 5 ? opening : snap}
               camera={intro ? beats[beat][3] : camera}
               theme={theme}
+              expanded
             />
             {intro ? (
               <article className="card caption">
