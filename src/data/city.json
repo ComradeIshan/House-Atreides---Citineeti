@@ -1,0 +1,325 @@
+{
+  "cityId": "malwa-nagar-v1",
+  "name": "Malwa-Nagar",
+  "tier": "Tier-3 Municipal Corporation (Indore/MP Calibrated Synthetic Twin)",
+  "disclaimer": "Synthetic city calibrated to Indore & national benchmarks — illustrative scenario, not an audited municipal forecast.",
+  "fiscalYearBaseline": "FY 2026-27",
+  "discretionaryBudgetCapCr": 100.0,
+  "baseline": {
+    "year": 0,
+    "pop": 240000,
+    "GDP": 6800.0,
+    "g": 0.052,
+    "Y_ind": 2040.0,
+    "U_youth": 0.158,
+    "K_skill": 0.42,
+    "T_comm": 31.4,
+    "C_freight": 118.0,
+    "rho_cap": 0.84,
+    "H_infra": 72.0,
+    "R_mun": 136.0,
+    "CapEx": 34.0,
+    "OpEx": 36.0,
+    "D_fisc": 0.072,
+    "CSI": 58.0,
+    "M_risk": 0.28,
+    "assetBase": 420.0,
+    "debt": 65.0,
+    "backlog": 0.0
+  },
+  "wards": [
+    {
+      "id": "W1",
+      "name": "Dense Old Bazaar & Retail Core",
+      "pop": 52000,
+      "popShare": 0.217,
+      "gdpShare": 0.24,
+      "elevationM": 12.5,
+      "centroid": [340, 390],
+      "bottleneck": "Pass-through agricultural freight detours from W3"
+    },
+    {
+      "id": "W2",
+      "name": "Industrial & Manufacturing Belt",
+      "pop": 42000,
+      "popShare": 0.175,
+      "gdpShare": 0.3,
+      "elevationM": 14.0,
+      "centroid": [230, 260],
+      "bottleneck": "Saturated W2->W1 exit arterial (V/C 1.08 baseline; 1.42 post-bridge)"
+    },
+    {
+      "id": "W3",
+      "name": "Agri Mandi & Logistics Hub",
+      "pop": 28000,
+      "popShare": 0.117,
+      "gdpShare": 0.16,
+      "elevationM": 15.2,
+      "centroid": [240, 520],
+      "bottleneck": "Separated across river from W2; 52.6-min detour drives 6-15% spoilage"
+    },
+    {
+      "id": "W4",
+      "name": "University & Youth Cluster",
+      "pop": 38000,
+      "popShare": 0.158,
+      "gdpShare": 0.1,
+      "elevationM": 16.5,
+      "centroid": [510, 460],
+      "bottleneck": "15.80% youth unemployment & degree-to-industry skill mismatch"
+    },
+    {
+      "id": "W5",
+      "name": "Low-Lying Riverside Settlement",
+      "pop": 34000,
+      "popShare": 0.142,
+      "gdpShare": 0.06,
+      "elevationM": 4.2,
+      "centroid": [250, 165],
+      "bottleneck": "Acute monsoon inundation exposure (~7,700 households)"
+    },
+    {
+      "id": "W6",
+      "name": "Peri-Urban Residential Corridor",
+      "pop": 46000,
+      "popShare": 0.192,
+      "gdpShare": 0.14,
+      "elevationM": 13.8,
+      "centroid": [560, 260],
+      "bottleneck": "Rapid migration absorption & radial transit strain"
+    }
+  ],
+  "bprParams": {
+    "alpha": 0.35,
+    "beta": 3.2
+  },
+  "edges": [
+    {
+      "id": "e_w3_w1",
+      "from": "W3",
+      "to": "W1",
+      "lengthKm": 7.8,
+      "t0": 16.0,
+      "volume": 2500,
+      "capacity": 2200,
+      "type": "detour"
+    },
+    {
+      "id": "e_w1_w3",
+      "from": "W1",
+      "to": "W3",
+      "lengthKm": 7.8,
+      "t0": 16.0,
+      "volume": 2500,
+      "capacity": 2200,
+      "type": "detour"
+    },
+    {
+      "id": "e_w2_w1",
+      "from": "W2",
+      "to": "W1",
+      "lengthKm": 6.2,
+      "t0": 14.0,
+      "volume": 2700,
+      "capacity": 2500,
+      "type": "exit_arterial"
+    },
+    {
+      "id": "e_w1_w2",
+      "from": "W1",
+      "to": "W2",
+      "lengthKm": 6.2,
+      "t0": 14.0,
+      "volume": 2700,
+      "capacity": 2500,
+      "type": "exit_arterial"
+    },
+    {
+      "id": "e_w1_w4",
+      "from": "W1",
+      "to": "W4",
+      "lengthKm": 5.8,
+      "t0": 14.5,
+      "volume": 2100,
+      "capacity": 2300,
+      "type": "arterial"
+    },
+    {
+      "id": "e_w4_w1",
+      "from": "W4",
+      "to": "W1",
+      "lengthKm": 5.8,
+      "t0": 14.5,
+      "volume": 2100,
+      "capacity": 2300,
+      "type": "arterial"
+    },
+    {
+      "id": "e_w3_w4",
+      "from": "W3",
+      "to": "W4",
+      "lengthKm": 8.4,
+      "t0": 19.5,
+      "volume": 1750,
+      "capacity": 2100,
+      "type": "ring"
+    },
+    {
+      "id": "e_w4_w3",
+      "from": "W4",
+      "to": "W3",
+      "lengthKm": 8.4,
+      "t0": 19.5,
+      "volume": 1750,
+      "capacity": 2100,
+      "type": "ring"
+    },
+    {
+      "id": "e_w2_w5",
+      "from": "W2",
+      "to": "W5",
+      "lengthKm": 4.9,
+      "t0": 12.0,
+      "volume": 1160,
+      "capacity": 2000,
+      "type": "lowland"
+    },
+    {
+      "id": "e_w5_w2",
+      "from": "W5",
+      "to": "W2",
+      "lengthKm": 4.9,
+      "t0": 12.0,
+      "volume": 1160,
+      "capacity": 2000,
+      "type": "lowland"
+    },
+    {
+      "id": "e_w5_w1",
+      "from": "W5",
+      "to": "W1",
+      "lengthKm": 4.6,
+      "t0": 11.5,
+      "volume": 1160,
+      "capacity": 2000,
+      "type": "old_bridge"
+    },
+    {
+      "id": "e_w1_w5",
+      "from": "W1",
+      "to": "W5",
+      "lengthKm": 4.6,
+      "t0": 11.5,
+      "volume": 1160,
+      "capacity": 2000,
+      "type": "old_bridge"
+    },
+    {
+      "id": "e_w4_w6",
+      "from": "W4",
+      "to": "W6",
+      "lengthKm": 6.4,
+      "t0": 15.5,
+      "volume": 1950,
+      "capacity": 2150,
+      "type": "arterial"
+    },
+    {
+      "id": "e_w6_w4",
+      "from": "W6",
+      "to": "W4",
+      "lengthKm": 6.4,
+      "t0": 15.5,
+      "volume": 1950,
+      "capacity": 2150,
+      "type": "arterial"
+    },
+    {
+      "id": "e_w5_w6",
+      "from": "W5",
+      "to": "W6",
+      "lengthKm": 6.8,
+      "t0": 16.5,
+      "volume": 1750,
+      "capacity": 2000,
+      "type": "lowland"
+    },
+    {
+      "id": "e_w6_w5",
+      "from": "W6",
+      "to": "W5",
+      "lengthKm": 6.8,
+      "t0": 16.5,
+      "volume": 1750,
+      "capacity": 2000,
+      "type": "lowland"
+    }
+  ],
+  "bridgeOptions": {
+    "siteA": {
+      "id": "siteA",
+      "label": "Bridge Site A — Optimal River Corridor (W3 <-> W2)",
+      "designSpeedKmph": 40,
+      "superelevationPct": 4,
+      "lengthKm": 3.2,
+      "t0": 7.5,
+      "capacity": 3400,
+      "assignedVolume": 2200,
+      "centerlineMeters": [
+        [255.2, 417.0],
+        [250.0, 390.0],
+        [255.2, 363.0]
+      ]
+    },
+    "siteB": {
+      "id": "siteB",
+      "label": "Bridge Site B — Constrained Railway/Metro Corridor (Aishbagh-Style Bend)",
+      "designSpeedKmph": 40,
+      "superelevationPct": 4,
+      "lengthKm": 3.5,
+      "t0": 9.8,
+      "capacity": 2400,
+      "assignedVolume": 2200,
+      "centerlineMeters": [
+        [597.3, 431.5],
+        [610.0, 410.0],
+        [597.3, 388.5]
+      ]
+    }
+  },
+  "agencyZones": [
+    {
+      "id": "railways_row",
+      "agency": "Indian Railways ROW",
+      "severity": "critical",
+      "polygonMeters": [
+        [595, 360],
+        [660, 360],
+        [660, 460],
+        [595, 460]
+      ]
+    },
+    {
+      "id": "metro_pillar_buffer",
+      "agency": "Metro Pillar Safety Buffer",
+      "severity": "critical",
+      "polygonMeters": [
+        [600, 385],
+        [645, 385],
+        [645, 435],
+        [600, 435]
+      ]
+    },
+    {
+      "id": "w5_protected_floodplain",
+      "agency": "W5 Protected River Floodplain",
+      "severity": "warning",
+      "polygonMeters": [
+        [120, 120],
+        [380, 120],
+        [380, 210],
+        [120, 210]
+      ]
+    }
+  ]
+}

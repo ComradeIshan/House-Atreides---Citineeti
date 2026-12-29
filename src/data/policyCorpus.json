@@ -1,0 +1,106 @@
+[
+  {
+    "id": "irc-86-2018-curve",
+    "domain": "ENGINEERING_CODE",
+    "authority": "Indian Roads Congress (IRC:86-2018)",
+    "title": "Urban Road Horizontal Curve Minimum Radius & Pre-GAD Alignment",
+    "minPopLakhs": 0,
+    "maxPopLakhs": 999,
+    "triggers": ["PRE_GAD_CLASH", "SITE_B", "W3_W2_FREIGHT_DETOUR"],
+    "summary": "IRC:86-2018 mandates R_min = V^2 / [127(e+f)] with lateral friction f=0.15. For a 40 km/h urban arterial, minimum curve radius is 60 m at 7% superelevation and 70 m at 4% urban superelevation. Bhopal's Aishbagh ROB (118-119 deg turn amid Railways/Metro ROW constraints) demonstrated why Pre-GAD multi-agency clearance and curve checks must block flawed alignments before tendering."
+  },
+  {
+    "id": "irc-130-2020-rams",
+    "domain": "ENGINEERING_CODE",
+    "authority": "Indian Roads Congress (IRC:130-2020)",
+    "title": "Road Asset Management System (RAMS) Lifecycle O&M Floor",
+    "minPopLakhs": 0,
+    "maxPopLakhs": 999,
+    "triggers": ["MAINTENANCE_CLIFF", "MAINTENANCE_BACKLOG", "DEBT_TRAP"],
+    "summary": "IRC:130-2020 codifies preventive lifecycle maintenance over reactive reconstruction. Ring-fencing recurring O&M at >=12% of cumulative active assets prevents compounding pavement decay, avoids premature emergency reconstruction surcharges, and preserves road user speeds."
+  },
+  {
+    "id": "amrut-2-0-bonds",
+    "domain": "CENTRAL_SCHEME",
+    "authority": "MoHUA — AMRUT 2.0 Reforms",
+    "title": "Municipal & Green Bond Issuance Incentives",
+    "minPopLakhs": 1.0,
+    "maxPopLakhs": 999,
+    "triggers": [
+      "DEBT_TRAP",
+      "BUDGET_CAP_EXCEEDED",
+      "W5_MONSOON_EXPOSURE",
+      "OPTIMAL_BUNDLE"
+    ],
+    "summary": "AMRUT 2.0 provides an incentive of Rs 13 Cr per Rs 100 Cr raised for first-time municipal bond issuances (capped at Rs 26 Cr) and Rs 10 Cr per Rs 100 Cr for green bonds (capped at Rs 20 Cr). Requires creditworthiness, accrual accounting, and disciplined fiscal ratios."
+  },
+  {
+    "id": "urban-challenge-fund-2026",
+    "domain": "CENTRAL_SCHEME",
+    "authority": "MoHUA — Urban Challenge Fund (UCF, 2026)",
+    "title": "25% Challenge-Mode Grant for Bankable Urban Infrastructure",
+    "minPopLakhs": 0.5,
+    "maxPopLakhs": 999,
+    "triggers": [
+      "DEBT_TRAP",
+      "W3_W2_FREIGHT_DETOUR",
+      "W5_MONSOON_EXPOSURE",
+      "W2_EXIT_SPILLOVER",
+      "OPTIMAL_BUNDLE"
+    ],
+    "summary": "Approved in Feb 2026 with Rs 1 lakh Cr Central Assistance across Growth Hubs, Creative Redevelopment, and Water & Sanitation. Funds 25% of bankable project cost provided >=50% comes from market finance (municipal bonds, bank loans, or PPPs) and reform milestones continue. The Rs 5,000 Cr Credit Repayment Guarantee targets NE/hilly states and ULBs below 1 lakh population."
+  },
+  {
+    "id": "fc16-basic-performance",
+    "domain": "CENTRAL_SCHEME",
+    "authority": "16th Finance Commission (2026-31)",
+    "title": "ULB Basic, Performance & Urbanisation Premium Grants",
+    "minPopLakhs": 0,
+    "maxPopLakhs": 999,
+    "triggers": [
+      "DEBT_TRAP",
+      "W6_PERI_URBAN_STRAIN",
+      "OPTIMAL_BUNDLE",
+      "GIS_TAX"
+    ],
+    "summary": "Total ULB pool is Rs 3,56,257 Cr: Basic Grants (Rs 2,32,125 Cr; 50% untied, 50% tied to sanitation/water), Performance Grants (Rs 58,032 Cr; requires >=5% own-source revenue growth and published audited accounts), and Rs 10,000 Cr Urbanisation Premium for ULBs >1 lakh merging peri-urban villages (eligible for Malwa-Nagar Ward 6)."
+  },
+  {
+    "id": "fc16-wastewater-special",
+    "domain": "CENTRAL_SCHEME",
+    "authority": "16th Finance Commission (2026-31)",
+    "title": "Special Infrastructure Grant for Wastewater Management (10-40 Lakh Tier Only)",
+    "minPopLakhs": 10.0,
+    "maxPopLakhs": 40.0,
+    "triggers": ["W5_MONSOON_EXPOSURE"],
+    "summary": "Rs 56,100 Cr Special Infrastructure Grant tied exclusively to comprehensive wastewater systems in cities with 10 to 40 lakh population (2011 Census). Tier-3 ULBs like Malwa-Nagar (2.4 lakh) are ineligible and must route drainage financing via UCF, AMRUT 2.0, or Basic tied grants."
+  },
+  {
+    "id": "mp-kayakalp-2-0",
+    "domain": "STATE_SCHEME",
+    "authority": "MP Urban Development & Housing Dept — Kayakalp 2.0",
+    "title": "Urban Arterial CC/BT Road Rehabilitation & Side-Drain Grants",
+    "minPopLakhs": 0,
+    "maxPopLakhs": 999,
+    "triggers": [
+      "MAINTENANCE_CLIFF",
+      "MAINTENANCE_BACKLOG",
+      "W2_EXIT_SPILLOVER"
+    ],
+    "summary": "Madhya Pradesh's Kayakalp 2.0 supports ULB paved road strengthening, arterial resurfacing, and roadside stormwater drains to arrest urban pavement deterioration and eliminate bottlenecks."
+  },
+  {
+    "id": "msde-naps-apprenticeship",
+    "domain": "CENTRAL_SCHEME",
+    "authority": "MSDE — National Apprenticeship Promotion Scheme (NAPS)",
+    "title": "25% Apprenticeship Stipend Reimbursement for Urban Youth",
+    "minPopLakhs": 0,
+    "maxPopLakhs": 999,
+    "triggers": [
+      "W4_YOUTH_JOBLESSNESS",
+      "CORE_PERIPHERY_NEGLECT",
+      "OPTIMAL_BUNDLE"
+    ],
+    "summary": "NAPS reimburses 25% of prescribed monthly stipend up to Rs 1,500/month per apprentice. Pairing municipal career counseling in Ward 4 with NAPS industry placements in Ward 2 directly addresses PLFS 2025 urban youth (13.6%) and urban young graduate (23.2%) unemployment."
+  }
+]

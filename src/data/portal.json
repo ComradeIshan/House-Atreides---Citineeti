@@ -1,0 +1,10 @@
+{
+  "id": "portal-interop-layer",
+  "domain": "PORTAL_INTEROP",
+  "authority": "MoHUA / State Urban Digital Stack",
+  "title": "Interoperability Above e-NagarPalika 2.0, ABPAS/GARUD, ICCC, CityFinance & PM GatiShakti",
+  "minPopLakhs": 0,
+  "maxPopLakhs": 999,
+  "triggers": ["PRE_GAD_CLASH", "DEBT_TRAP", "GIS_TAX", "OPTIMAL_BUNDLE"],
+  "summary": "CitiNeeti ingests audited baselines from CityFinance and e-NagarPalika 2.0, plot/ROW layers from ABPAS 3.0 + GARUD and PM GatiShakti, and daily bottleneck alerts from Smart City ICCC, returning 10-year fiscal stress-tests and Pre-GAD compliance briefs."
+}
