@@ -18,18 +18,7 @@ import {
   wardForPoint,
   type CityEconomyBundle,
   type HeatmapMode,
-  type IndoreWardDef,
 } from "./wards";
-import {
-  createRooftopDetails,
-  createBalconies,
-  createWindowGeometry,
-  createEntranceDetails,
-  createFloorSlabs,
-  getDetailLevelForDistance,
-  type BuildingDetailLevel,
-} from "./buildingDetails";
-import { createCraftBuildings, createCraftTrees } from "./craftRenderer";
 
 export type MapVisualMode = "city" | "density" | "simulation";
 
@@ -316,12 +305,12 @@ type VehicleMeshGroup = {
 const DUMMY = new T.Object3D();
 const DUMMY2 = new T.Object3D();
 const COLOR = new T.Color();
-const COLOR_GREEN = new T.Color(0x2b9e5a);
-const COLOR_YELLOW = new T.Color(0xe8a428);
-const COLOR_RED = new T.Color(0xd94230);
-const COLOR_DIM_LIGHT = new T.Color(0x2a2e32);
-const COLOR_BRAKE_ON = new T.Color(0xe03020);
-const COLOR_BRAKE_OFF = new T.Color(0x4a1e1b);
+const COLOR_GREEN = new T.Color(0x28a858);
+const COLOR_YELLOW = new T.Color(0xf0b430);
+const COLOR_RED = new T.Color(0xe03c2c);
+const COLOR_DIM_LIGHT = new T.Color(0x2c3034);
+const COLOR_BRAKE_ON = new T.Color(0xe83024);
+const COLOR_BRAKE_OFF = new T.Color(0x4c1e1b);
 
 export function createIndoreScene(
   city: City,
@@ -330,14 +319,14 @@ export function createIndoreScene(
   const scene = new T.Scene();
   const textures: IndoreTextures = createIndoreTextures();
 
-  // Professional GIS-style sky with improved depth and clarity
-  const skyColor = new T.Color(0xdce5e8);
+  // Warm, vibrant Indian city sky matching the aesthetic of other themes
+  const skyColor = new T.Color(0xf0e9db);
   scene.background = skyColor;
-  scene.fog = new T.Fog(0xdce5e8, 6000, 18000);
+  scene.fog = new T.Fog(0xf0e9db, 7000, 20000);
 
-  // Balanced directional sunlight for professional urban planning visualization
-  const sun = new T.DirectionalLight(0xfff8ed, 1.8);
-  sun.position.set(2200, 3200, -1800);
+  // Warm sunlight matching the city theme's golden aesthetic
+  const sun = new T.DirectionalLight(0xfff4e0, 2.2);
+  sun.position.set(1800, 3000, -1400);
   sun.castShadow = true;
   sun.shadow.mapSize.set(2048, 2048);
   sun.shadow.camera.near = 500;
@@ -347,18 +336,18 @@ export function createIndoreScene(
   sun.shadow.camera.right = sc;
   sun.shadow.camera.top = sc;
   sun.shadow.camera.bottom = -sc;
-  sun.shadow.bias = -0.0003;
-  sun.shadow.normalBias = 0.02;
+  sun.shadow.bias = -0.00025;
+  sun.shadow.normalBias = 0.5;
   scene.add(sun);
   scene.add(sun.target);
 
-  // Soft ambient hemisphere for natural daylight fill
-  const hemi = new T.HemisphereLight(0xffffff, 0xc4b8a8, 1.2);
+  // Warm ambient hemisphere matching themed maps
+  const hemi = new T.HemisphereLight(0xfff9ed, 0xd4c8b4, 1.6);
   scene.add(hemi);
 
-  // Subtle fill light for shadow detail
-  const fill = new T.DirectionalLight(0xe8f0f5, 0.35);
-  fill.position.set(-1800, 1200, 1600);
+  // Soft fill light for depth
+  const fill = new T.DirectionalLight(0xffecd4, 0.5);
+  fill.position.set(-1600, 1000, 1400);
   scene.add(fill);
 
   // Ground plane
@@ -417,60 +406,60 @@ export function createIndoreScene(
   scene.add(wardFillGroup);
   scene.add(wardBorderGroup);
 
-  // Static building materials (realistic architectural surfaces)
+  // Static building materials (vibrant architectural surfaces)
   const roofFlatMat = new T.MeshStandardMaterial({
     map: textures.rooftop,
     vertexColors: true,
-    roughness: 0.9,
-    metalness: 0.02,
+    roughness: 0.86,
+    metalness: 0.03,
   });
   const roofTerraMat = new T.MeshStandardMaterial({
     map: textures.rooftopTerracotta,
     vertexColors: true,
-    roughness: 0.88,
-    metalness: 0.01,
+    roughness: 0.84,
+    metalness: 0.02,
   });
   const roofIndMat = new T.MeshStandardMaterial({
     map: textures.rooftopIndustrial,
     vertexColors: true,
-    roughness: 0.65,
-    metalness: 0.28,
+    roughness: 0.58,
+    metalness: 0.3,
   });
   const wallDefaultMat = new T.MeshStandardMaterial({
     map: textures.facadeDefault,
     vertexColors: true,
-    roughness: 0.85,
-    metalness: 0.02,
+    roughness: 0.8,
+    metalness: 0.04,
     side: T.DoubleSide,
   });
   const wallLevelsMat = new T.MeshStandardMaterial({
     map: textures.facadeLevels,
     vertexColors: true,
-    roughness: 0.82,
-    metalness: 0.03,
+    roughness: 0.76,
+    metalness: 0.06,
     side: T.DoubleSide,
   });
   const wallRecordedMat = new T.MeshStandardMaterial({
     map: textures.facadeRecorded,
     vertexColors: true,
-    roughness: 0.5,
-    metalness: 0.22,
+    roughness: 0.46,
+    metalness: 0.28,
     side: T.DoubleSide,
   });
   const parapetMat = new T.MeshStandardMaterial({
     vertexColors: true,
-    roughness: 0.92,
-    metalness: 0.01,
+    roughness: 0.88,
+    metalness: 0.02,
     side: T.DoubleSide,
   });
   const waterMat = new T.MeshStandardMaterial({
     map: textures.water,
-    roughness: 0.3,
-    metalness: 0.12,
+    roughness: 0.24,
+    metalness: 0.14,
   });
   const platformMat = new T.MeshStandardMaterial({
     color: 0xa69d92,
-    roughness: 0.92,
+    roughness: 0.88,
     side: T.DoubleSide,
   });
 
@@ -479,23 +468,9 @@ export function createIndoreScene(
   const roofsGroup = new T.Group();
   const wallsGroup = new T.Group();
   const parapetsGroup = new T.Group();
-  
-  // NEW: Detailed building features with LOD
-  const buildingDetailsGroup = new T.Group();
-  const rooftopDetailsGroup = new T.Group();
-  const balconiesGroup = new T.Group();
-  const windowsGroup = new T.Group();
-  const entrancesGroup = new T.Group();
-  const floorSlabsGroup = new T.Group();
-  
-  buildingDetailsGroup.add(rooftopDetailsGroup, balconiesGroup, windowsGroup, entrancesGroup, floorSlabsGroup);
-  
   const tiles = new Map<string, Area[]>();
   const waterBatch = new TexturedBatch();
   const platformBatch = new TexturedBatch();
-
-  // Store building areas for detail generation
-  const buildingAreas: Array<{ area: Area; wardDef: IndoreWardDef }> = [];
 
   for (const a of city.areas) {
     if (a.source === "water" || a.source === "platform") {
@@ -531,13 +506,6 @@ export function createIndoreScene(
     let arr = tiles.get(key);
     if (!arr) tiles.set(key, (arr = []));
     arr.push(a);
-    
-    // Store building for detail generation
-    if (a.height > 0) {
-      const pt = a.rings[0][0];
-      const wardDef = WARD_BY_ID[wardForPoint(pt[0], pt[1])];
-      buildingAreas.push({ area: a, wardDef });
-    }
   }
 
   const infraGroup = new T.Group();
@@ -594,66 +562,7 @@ export function createIndoreScene(
     chimneyGroup.add(body, band);
   }
   allBuildingsGroup.add(roofsGroup, wallsGroup, parapetsGroup, chimneyGroup);
-  
-  // NEW: Add craft-style buildings with themed-map aesthetics
-  const craftBuildings = createCraftBuildings(city);
-  craftBuildings.visible = true; // Control visibility separately
-  scene.add(craftBuildings);
-  
-  // NEW: Add craft-style trees
-  const craftTrees = createCraftTrees(city);
-  craftTrees.visible = true;
-  scene.add(craftTrees);
-  
   scene.add(allBuildingsGroup);
-  
-  // NEW: Generate initial building details at medium level
-  // These will be dynamically shown/hidden based on camera distance
-  let currentDetailLevel: BuildingDetailLevel = "medium";
-  
-  function regenerateBuildingDetails(newDetailLevel: BuildingDetailLevel) {
-    if (newDetailLevel === currentDetailLevel) return;
-    currentDetailLevel = newDetailLevel;
-    
-    // Clear existing details
-    rooftopDetailsGroup.clear();
-    balconiesGroup.clear();
-    windowsGroup.clear();
-    entrancesGroup.clear();
-    floorSlabsGroup.clear();
-    
-    // Regenerate details at new level
-    for (const { area, wardDef } of buildingAreas) {
-      const rooftopDetails = createRooftopDetails(area, wardDef, newDetailLevel);
-      if (rooftopDetails.children.length > 0) {
-        rooftopDetailsGroup.add(rooftopDetails);
-      }
-      
-      const balconies = createBalconies(area, wardDef, newDetailLevel);
-      if (balconies.children.length > 0) {
-        balconiesGroup.add(balconies);
-      }
-      
-      const windows = createWindowGeometry(area, wardDef, newDetailLevel);
-      if (windows.children.length > 0) {
-        windowsGroup.add(windows);
-      }
-      
-      const entrance = createEntranceDetails(area, wardDef, newDetailLevel);
-      if (entrance.children.length > 0) {
-        entrancesGroup.add(entrance);
-      }
-      
-      const floorSlabs = createFloorSlabs(area, newDetailLevel);
-      if (floorSlabs.children.length > 0) {
-        floorSlabsGroup.add(floorSlabs);
-      }
-    }
-  }
-  
-  // Initial generation
-  regenerateBuildingDetails("overview");
-  scene.add(buildingDetailsGroup);
 
   // Roads, sidewalks, bridge girders, rivers, railways
   const asphaltMat = new T.MeshStandardMaterial({
@@ -683,18 +592,18 @@ export function createIndoreScene(
   const markingsBatch = new TexturedBatch();
   const bridgeGirderBatch = new TexturedBatch();
 
-  const colRoadMain = new T.Color(0x4a4e52);
-  const colRoadLocal = new T.Color(0x5a5e62);
-  const colBridgeDeck = new T.Color(0xa8a498);
-  const colTunnel = new T.Color(0x6a7074);
-  const colRail = new T.Color(0x846d5c);
-  const colRailPlan = new T.Color(0xa89888);
-  const colFootway = new T.Color(0xd8ccb8);
-  const colSidewalk = new T.Color(0xc8bca8);
-  const colDividerYellow = new T.Color(0xf0c040);
-  const colLineWhite = new T.Color(0xf8f8f4);
-  const colCrosswalk = new T.Color(0xf8f8f0);
-  const colGirder = new T.Color(0x989890);
+  const colRoadMain = new T.Color(0xc8cac8);
+  const colRoadLocal = new T.Color(0xd4d6d4);
+  const colBridgeDeck = new T.Color(0xc0beb0);
+  const colTunnel = new T.Color(0xa8aeb0);
+  const colRail = new T.Color(0x846d58);
+  const colRailPlan = new T.Color(0xb0a394);
+  const colFootway = new T.Color(0xe0d6c4);
+  const colSidewalk = new T.Color(0xd2c8b8);
+  const colDividerYellow = new T.Color(0xf0c048);
+  const colLineWhite = new T.Color(0xfafaf6);
+  const colCrosswalk = new T.Color(0xfcfcf4);
+  const colGirder = new T.Color(0xa4a29c);
 
   const treePositions: { x: number; z: number; scale: number; tint: number }[] = [];
   const lampPositions: { x: number; z: number; rot: number; y: number }[] = [];
@@ -1377,26 +1286,7 @@ export function createIndoreScene(
     const isUltraFar = cameraDist > 6000;
 
     infraGroup.visible = layers.infrastructure;
-    
-    // NEW: Dynamic LOD for building details
-    const newDetailLevel = getDetailLevelForDistance(cameraDist);
-    regenerateBuildingDetails(newDetailLevel);
-    
-    // Show/hide detail groups based on distance
-    buildingDetailsGroup.visible = layers.buildings;
-    rooftopDetailsGroup.visible = cameraDist < 2500;
-    balconiesGroup.visible = cameraDist < 1200;
-    windowsGroup.visible = cameraDist < 1500;
-    entrancesGroup.visible = cameraDist < 1000;
-    floorSlabsGroup.visible = cameraDist < 800;
-    
-    // NEW: Control craft-style vs original rendering
-    const useCraftStyle = true; // Always use craft style for themed-map appearance
-    craftBuildings.visible = layers.buildings && useCraftStyle;
-    craftTrees.visible = layers.infrastructure && useCraftStyle;
-    
-    // Hide original plain rendering when craft style is active
-    allBuildingsGroup.visible = layers.buildings && !useCraftStyle;
+    allBuildingsGroup.visible = layers.buildings;
     wallsGroup.visible = layers.buildings && cameraDist < 6200;
     parapetsGroup.visible = layers.buildings && isClose;
     propsGroup.visible = layers.infrastructure && cameraDist < 4200;

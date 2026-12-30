@@ -206,17 +206,17 @@ function createGroundTexture(): T.CanvasTexture {
   const c = makeCanvas(S, S);
   const ctx = c.getContext("2d")!;
   const rand = seeded(211);
-  // Neutral terrain base for professional GIS visualization
-  ctx.fillStyle = "#c8bfa8";
+  // Warm sandstone base matching themed city aesthetic
+  ctx.fillStyle = "#e8ddc8";
   ctx.fillRect(0, 0, S, S);
   for (let i = 0; i < 2400; i++) {
     const t = rand();
     ctx.fillStyle =
       t < 0.35
-        ? "rgba(140,130,110,0.12)"
+        ? "rgba(200,186,160,0.18)"
         : t < 0.72
-          ? "rgba(205,198,180,0.18)"
-          : "rgba(118,140,98,0.1)";
+          ? "rgba(248,240,224,0.24)"
+          : "rgba(155,175,130,0.14)";
     const sz = 2 + rand() * 8;
     ctx.fillRect(rand() * S, rand() * S, sz, sz);
   }
@@ -228,11 +228,11 @@ function createWaterTexture(): T.CanvasTexture {
   const c = makeCanvas(S, S);
   const ctx = c.getContext("2d")!;
   const rand = seeded(307);
-  // Natural water body color for rivers
-  ctx.fillStyle = "#5a98a8";
+  // Vibrant teal water matching city theme aesthetic
+  ctx.fillStyle = "#52a4b8";
   ctx.fillRect(0, 0, S, S);
   for (let i = 0; i < 140; i++) {
-    ctx.fillStyle = rand() > 0.5 ? "rgba(140,180,195,0.15)" : "rgba(48,88,102,0.15)";
+    ctx.fillStyle = rand() > 0.5 ? "rgba(180,220,235,0.2)" : "rgba(45,105,128,0.18)";
     ctx.fillRect(rand() * S, rand() * S, 12 + rand() * 24, 2);
   }
   return configureRepeat(new T.CanvasTexture(c), 24, 6);
