@@ -21,21 +21,25 @@ const TEAM = [
     name: "Rouneet Raj Sinha",
     en: "System Architecture, Coupled Math Kernel & AI Senior Partner",
     hi: "सिस्टम आर्किटेक्चर, गणित इंजन और AI सीनियर पार्टनर",
+    linkedin: "https://www.linkedin.com/in/rxsinhaa/",
   },
   {
     name: "Reva Nimgaonkar",
     en: "Urban Policy Research, Pre-GAD Guardrails & UX Strategy",
     hi: "शहरी नीति शोध, प्री-GAD सुरक्षा नियम और UX रणनीति",
+    linkedin: "https://www.linkedin.com/in/revanimgaonkar/",
   },
   {
     name: "Ishan Shahi",
     en: "3D Spatial Diorama, BPR Graph Routing & Visualization",
     hi: "3D डिजिटल शहर, BPR ट्रैफ़िक रूटिंग और विज़ुअलाइज़ेशन",
+    linkedin: "https://www.linkedin.com/in/ishan-shahi-870630375/",
   },
   {
     name: "Shivam Purohit",
     en: "Municipal Economics, Calibration & Invariant Verification",
     hi: "नगर निगम अर्थशास्त्र, कैलिब्रेशन और मॉडल सत्यापन",
+    linkedin: "https://www.linkedin.com/in/shivam-purohit-363824395/",
   },
 ];
 
@@ -563,22 +567,40 @@ export default function LandingSections({ hi }: { hi: boolean }) {
               </div>
               <div className="cn-grid-2" style={{ gap: 9 }}>
                 {TEAM.map((m) => (
-                  <div
+                  <a
                     key={m.name}
+                    href={m.linkedin}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="cn-ward-card"
                     style={{
                       padding: "10px 12px",
                       borderRadius: 11,
                       background: "rgba(255,255,255,0.78)",
                       border: "1px solid #e2ddd3",
+                      display: "block",
+                      textDecoration: "none",
                     }}
+                    aria-label={`${m.name} on LinkedIn`}
                   >
-                    <div style={{ fontWeight: 700, fontSize: 12.5, color: "#183d30" }}>
-                      {m.name}
+                    <div
+                      style={{
+                        display: "flex",
+                        alignItems: "center",
+                        justifyContent: "space-between",
+                        gap: 6,
+                        fontWeight: 700,
+                        fontSize: 12.5,
+                        color: "#183d30",
+                      }}
+                    >
+                      <span>{m.name}</span>
+                      <ArrowUpRight size={13} color="#1e4d3b" />
                     </div>
                     <div style={{ fontSize: 11, color: "#535f5a", lineHeight: 1.4, marginTop: 2 }}>
                       {hi ? m.hi : m.en}
                     </div>
-                  </div>
+                  </a>
                 ))}
               </div>
             </div>
