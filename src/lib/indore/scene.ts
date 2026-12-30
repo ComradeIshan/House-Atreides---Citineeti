@@ -29,6 +29,7 @@ import {
   getDetailLevelForDistance,
   type BuildingDetailLevel,
 } from "./buildingDetails";
+import { createCraftBuildings, createCraftTrees } from "./craftRenderer";
 
 export type MapVisualMode = "city" | "density" | "simulation";
 
@@ -593,6 +594,17 @@ export function createIndoreScene(
     chimneyGroup.add(body, band);
   }
   allBuildingsGroup.add(roofsGroup, wallsGroup, parapetsGroup, chimneyGroup);
+  
+  // NEW: Add craft-style buildings with themed-map aesthetics
+  const craftBuildings = createCraftBuildings(city);
+  craftBuildings.visible = true; // Control visibility separately
+  scene.add(craftBuildings);
+  
+  // NEW: Add craft-style trees
+  const craftTrees = createCraftTrees(city);
+  craftTrees.visible = true;
+  scene.add(craftTrees);
+  
   scene.add(allBuildingsGroup);
   
   // NEW: Generate initial building details at medium level
@@ -1378,7 +1390,13 @@ export function createIndoreScene(
     entrancesGroup.visible = cameraDist < 1000;
     floorSlabsGroup.visible = cameraDist < 800;
     
-    allBuildingsGroup.visible = layers.buildings;
+    // NEW: Control craft-style vs original rendering
+    const useCraftStyle = true; // Always use craft style for themed-map appearance
+    craftBuildings.visible = layers.buildings && useCraftStyle;
+    craftTrees.visible = layers.infrastructure && useCraftStyle;
+    
+    // Hide original plain rendering when craft style is active
+    allBuildingsGroup.visible = layers.buildings && !useCraftStyle;
     wallsGroup.visible = layers.buildings && cameraDist < 6200;
     parapetsGroup.visible = layers.buildings && isClose;
     propsGroup.visible = layers.infrastructure && cameraDist < 4200;
