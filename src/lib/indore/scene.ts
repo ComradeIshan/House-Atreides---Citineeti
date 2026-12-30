@@ -19,6 +19,13 @@ import {
   type CityEconomyBundle,
   type HeatmapMode,
 } from "./wards";
+import { 
+  createIndoreCraftBuilder, 
+  drawIndoreBuilding, 
+  drawIndoreTree,
+  flushIndoreCraftBatches,
+  type IndoreCraftContext 
+} from "./craftBuilder";
 
 export type MapVisualMode = "city" | "density" | "simulation";
 
@@ -563,6 +570,106 @@ export function createIndoreScene(
   }
   allBuildingsGroup.add(roofsGroup, wallsGroup, parapetsGroup, chimneyGroup);
   scene.add(allBuildingsGroup);
+
+  // === HIGH-CRAFT DETAILED ARCHITECTURAL LAYER ===
+  // Add detailed 3D buildings with windows, awnings, and proper architectural features
+  // matching the themed city quality
+  const craftGroup = new T.Group();
+  const detailObjects: T.Object3D[] = [];
+  const craftCtx = createIndoreCraftBuilder(42);
+  const leafColors = ["#6a8544", "#758f52", "#92a658", "#597646"];
+  
+  // Add detailed buildings for major landmarks and central areas
+  const centralAreas = city.areas.filter((a) => {
+    if (a.source === "water" || a.source === "platform") return false;
+    const p0 = a.rings[0][0];
+    return Math.hypot(p0[0], p0[1]) < 1800; // Central 1.8km radius
+  });
+
+  for (const a of centralAreas) {
+    const p0 = a.rings[0][0];
+    const wardId = wardForPoint(p0[0], p0[1]);
+    const wDef = WARD_BY_ID[wardId];
+    
+    // Calculate building bounds
+    let minX = Infinity, maxX = -Infinity, minZ = Infinity, maxZ = -Infinity;
+    for (const [x, z] of a.rings[0]) {
+      minX = Math.min(minX, x);
+      maxX = Math.max(maxX, x);
+      minZ = Math.min(minZ, z);
+      maxZ = Math.max(maxZ, z);
+    }
+    
+    const w = maxX - minX;
+    const d = maxZ - minZ;
+    const cx = (minX + maxX) / 2;
+    const cz = (minZ + maxZ) / 2;
+    
+    // Only add detailed buildings for reasonable sizes
+    if (w > 8 && w < 60 && d > 8 && d < 60 && a.height > 4) {
+      drawIndoreBuilding(
+        craftCtx,
+        cx,
+        cz,
+        w * 0.92,
+        d * 0.92,
+        a.height,
+        wDef.character,
+        ["W1", "W2", "W3", "W4", "W5", "W6"].indexOf(wardId),
+        0.3,
+      );
+    }
+  }
+  
+  // Add detailed street trees along major roads
+  const treeSpacing = 32;
+  for (const { path, t } of city.ways) {
+    if (t.highway && /^(primary|secondary|tertiary)/.test(t.highway)) {
+      for (let i = 0; i < path.length - 1; i++) {
+        const [x1, z1] = path[i];
+        const [x2, z2] = path[i + 1];
+        const dist = Math.hypot(x2 - x1, z2 - z1);
+        const steps = Math.floor(dist / treeSpacing);
+        
+        for (let s = 0; s < steps; s++) {
+          const t = (s + 0.5) / steps;
+          const tx = x1 + (x2 - x1) * t;
+          const tz = z1 + (z2 - z1) * t;
+          
+          // Offset trees to side of road
+          const dx = x2 - x1;
+          const dz = z2 - z1;
+          const len = Math.hypot(dx, dz);
+          if (len > 0) {
+            const nx = -dz / len;
+            const nz = dx / len;
+            const offset = 12;
+            
+            for (const side of [-1, 1]) {
+              const ftx = tx + nx * offset * side;
+              const ftz = tz + nz * offset * side;
+              
+              if (Math.abs(ftx) < 2000 && Math.abs(ftz) < 1500) {
+                drawIndoreTree(craftCtx, ftx, ftz, leafColors, 0.85 + craftCtx.rand() * 0.3, 0.3);
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+  
+  const craftMeshes = flushIndoreCraftBatches(craftGroup, [
+    craftCtx.box,
+    craftCtx.round,
+    craftCtx.tree,
+    craftCtx.spire,
+    craftCtx.detailBox,
+    craftCtx.detailRound,
+  ], detailObjects);
+  
+  scene.add(craftGroup);
+  // === END HIGH-CRAFT LAYER ===
 
   // Roads, sidewalks, bridge girders, rivers, railways
   const asphaltMat = new T.MeshStandardMaterial({
