@@ -199,6 +199,90 @@ export const WARD_BY_ID: Record<WardId, IndoreWardDef> = Object.fromEntries(
 
 export const WARD_IDS: WardId[] = ["W1", "W2", "W3", "W4", "W5", "W6"];
 
+// Clip ward polygons to map boundaries (3200m × 2800m platform)
+const MAP_BOUNDS = {
+  minX: -1600,
+  maxX: +1600,
+  minZ: -1400,
+  maxZ: +1400,
+};
+
+function clipPolygonToBounds(polygon: Point[]): Point[] {
+  // Sutherland-Hodgman polygon clipping algorithm
+  let output = [...polygon];
+  
+  // Clip against each edge of the bounding rectangle
+  const edges: Array<[string, number]> = [
+    ['left', MAP_BOUNDS.minX],
+    ['right', MAP_BOUNDS.maxX],
+    ['bottom', MAP_BOUNDS.minZ],
+    ['top', MAP_BOUNDS.maxZ],
+  ];
+  
+  for (const [edge, bound] of edges) {
+    const input = output;
+    output = [];
+    
+    for (let i = 0; i < input.length; i++) {
+      const current = input[i];
+      const next = input[(i + 1) % input.length];
+      
+      const currentInside = isInsideEdge(current, edge, bound);
+      const nextInside = isInsideEdge(next, edge, bound);
+      
+      if (currentInside && nextInside) {
+        // Both inside: add next point
+        output.push(next);
+      } else if (currentInside && !nextInside) {
+        // Leaving: add intersection
+        const intersection = getIntersection(current, next, edge, bound);
+        if (intersection) output.push(intersection);
+      } else if (!currentInside && nextInside) {
+        // Entering: add intersection and next
+        const intersection = getIntersection(current, next, edge, bound);
+        if (intersection) output.push(intersection);
+        output.push(next);
+      }
+      // Both outside: add nothing
+    }
+  }
+  
+  return output;
+}
+
+function isInsideEdge(point: Point, edge: string, bound: number): boolean {
+  const [x, z] = point;
+  switch (edge) {
+    case 'left': return x >= bound;
+    case 'right': return x <= bound;
+    case 'bottom': return z >= bound;
+    case 'top': return z <= bound;
+    default: return false;
+  }
+}
+
+function getIntersection(p1: Point, p2: Point, edge: string, bound: number): Point | null {
+  const [x1, z1] = p1;
+  const [x2, z2] = p2;
+  
+  if (edge === 'left' || edge === 'right') {
+    if (x1 === x2) return null; // Parallel to edge
+    const t = (bound - x1) / (x2 - x1);
+    if (t < 0 || t > 1) return null;
+    return [bound, z1 + t * (z2 - z1)];
+  } else {
+    if (z1 === z2) return null; // Parallel to edge
+    const t = (bound - z1) / (z2 - z1);
+    if (t < 0 || t > 1) return null;
+    return [x1 + t * (x2 - x1), bound];
+  }
+}
+
+// Create clipped versions of ward polygons that stay within map bounds
+export const CLIPPED_WARD_POLYGONS: Record<WardId, Point[]> = Object.fromEntries(
+  INDORE_WARDS.map((w) => [w.id, clipPolygonToBounds(w.polygon)])
+) as Record<WardId, Point[]>;
+
 export function pointInPolygon(x: number, z: number, poly: Point[]): boolean {
   let inside = false;
   for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {

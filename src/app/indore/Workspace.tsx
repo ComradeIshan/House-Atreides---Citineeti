@@ -28,6 +28,8 @@ import {
 } from "@/lib/indore/wards";
 import SimControls from "./SimControls";
 import WardPanel from "./WardPanel";
+import InfrastructurePanel from "./InfrastructurePanel";
+import type { InfrastructureType } from "@/lib/indore/infrastructure";
 import s from "./indore.module.css";
 
 export default function Workspace() {
@@ -81,7 +83,7 @@ function Study({ city }: { city: City }) {
   const [layer, setLayer] = useState("Streets");
   const [labels, setLabels] = useState(true);
 
-  const [panelTab, setPanelTab] = useState<"wards" | "sim" | "bridge">("wards");
+  const [panelTab, setPanelTab] = useState<"wards" | "sim" | "bridge" | "infra">("wards");
   const [visualMode, setVisualMode] = useState<MapVisualMode>("simulation");
   const [layers, setLayers] = useState<LayerVisibility>({ ...DEFAULT_LAYERS });
   const [heatmapMode, setHeatmapMode] = useState<HeatmapMode>("off");
@@ -101,6 +103,8 @@ function Study({ city }: { city: City }) {
     ...DEFAULT_VEHICLE_VISIBILITY,
   });
   const [stats, setStats] = useState<SimStats | null>(null);
+
+  const [infraType, setInfraType] = useState<InfrastructureType | null>(null);
 
   const [settings, setSettings] = useState({
     lanes: 1,
@@ -179,6 +183,7 @@ function Study({ city }: { city: City }) {
         selectedWard,
         economy,
         cinematic,
+        infraType,
         traffic:
           layer === "Streets"
             ? undefined
@@ -200,6 +205,7 @@ function Study({ city }: { city: City }) {
       selectedWard,
       economy,
       cinematic,
+      infraType,
     ],
   );
 
@@ -374,12 +380,15 @@ function Study({ city }: { city: City }) {
             ? "Six wards"
             : panelTab === "sim"
               ? "Traffic simulation"
-              : "Bridge study"}
+              : panelTab === "infra"
+                ? "Infrastructure"
+                : "Bridge study"}
         </h1>
         <div
           className={s.tabs}
           role="tablist"
           aria-label="Indore workspace mode"
+          style={{ gridTemplateColumns: "repeat(4, 1fr)" }}
         >
           <button
             role="tab"
@@ -404,6 +413,14 @@ function Study({ city }: { city: City }) {
             onClick={() => setPanelTab("bridge")}
           >
             Bridge
+          </button>
+          <button
+            role="tab"
+            aria-selected={panelTab === "infra"}
+            aria-pressed={panelTab === "infra"}
+            onClick={() => setPanelTab("infra")}
+          >
+            Infra
           </button>
         </div>
 
@@ -452,6 +469,8 @@ function Study({ city }: { city: City }) {
             stats={stats}
             fallback={fallback}
           />
+        ) : panelTab === "infra" ? (
+          <InfrastructurePanel selected={infraType} onSelect={setInfraType} />
         ) : (
           <>
             <p>

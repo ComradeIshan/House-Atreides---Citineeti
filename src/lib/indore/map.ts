@@ -27,6 +27,7 @@ import {
 import type { City, Point } from "./geo";
 import { snap, type Graph } from "./network";
 import type { Result } from "./traffic";
+import type { InfrastructureType } from "./infrastructure";
 
 export type View = {
   points: number[];
@@ -40,6 +41,7 @@ export type View = {
   selectedWard: WardId | null;
   economy: CityEconomyBundle;
   cinematic: boolean;
+  infraType: InfrastructureType | null;
 };
 
 export type SimControlState = {
@@ -170,6 +172,7 @@ export function createMap(
     selectedWard: null,
     economy: computeCityEconomy(5, "optimal"),
     cinematic: false,
+    infraType: null,
   };
 
   let camGoal: {
@@ -438,6 +441,7 @@ export function createMap(
         state.economy,
         dist,
         elapsed,
+        state.infraType ?? null,
       );
       renderer.render(world.scene, camera);
     }
@@ -454,27 +458,29 @@ export function createMap(
     const isStreet = mode === "Street";
     const focus = labels.get(mode);
     const target = reset
-      ? new T.Vector3(100, 0, -40)
+      ? new T.Vector3(0, 0, 0)
       : focus
         ? new T.Vector3(focus[0], 0, focus[1])
         : controls.target.clone();
 
+    // Optimized to show full square platform like themed map dioramas
     const dist = focus
-      ? 380
+      ? 280
       : isStreet
-        ? 220
+        ? 160
         : reset
-          ? 2480
-          : Math.min(3400, controls.getDistance());
+          ? 2200  // Further back to see entire square platform with borders
+          : Math.min(2600, controls.getDistance());
 
+    // Better elevated angle to show square diorama clearly
     const elev =
       mode === "Plan" || !renderer
         ? new T.Vector3(0, 1, 0.02)
         : isStreet
-          ? new T.Vector3(0.45, 0.42, 0.78)
+          ? new T.Vector3(0.40, 0.48, 0.80)
           : focus
-            ? new T.Vector3(0.32, 0.56, 0.74)
-            : new T.Vector3(0.24, 0.64, 0.74);
+            ? new T.Vector3(0.28, 0.60, 0.78)
+            : new T.Vector3(0.35, 0.72, 0.60);  // Elevated angled view like reference images
 
     const position = elev.normalize().multiplyScalar(dist).add(target);
     if (elapsed < 0.05 && reset) {

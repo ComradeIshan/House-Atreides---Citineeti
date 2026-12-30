@@ -320,9 +320,10 @@ function densityTargets(preset: DensityPreset): {
   vehicles: number;
   pedestrians: number;
 } {
-  if (preset === "low") return { vehicles: 180, pedestrians: 160 };
-  if (preset === "high") return { vehicles: 620, pedestrians: 440 };
-  return { vehicles: 380, pedestrians: 300 };
+  // Massively increased density for vibrant, busy city feel
+  if (preset === "low") return { vehicles: 1200, pedestrians: 2400 };
+  if (preset === "high") return { vehicles: 2800, pedestrians: 5600 };  // VERY DENSE!
+  return { vehicles: 2000, pedestrians: 4000 };  // DENSE default
 }
 
 function wayRank(t: Record<string, string>) {

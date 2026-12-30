@@ -16,6 +16,7 @@ import {
   INDORE_WARDS,
   WARD_BY_ID,
   wardForPoint,
+  CLIPPED_WARD_POLYGONS,
   type CityEconomyBundle,
   type HeatmapMode,
 } from "./wards";
@@ -26,6 +27,7 @@ import {
   flushIndoreCraftBatches,
   type IndoreCraftContext 
 } from "./craftBuilder";
+import { extractInfrastructure, type InfrastructureType } from "./infrastructure";
 
 export type MapVisualMode = "city" | "density" | "simulation";
 
@@ -297,6 +299,7 @@ export type IndoreSceneController = {
     economy: CityEconomyBundle,
     cameraDist: number,
     elapsedSec: number,
+    infraType: InfrastructureType | null,
   ) => void;
   setSunShadowTarget: (x: number, z: number) => void;
   dispose: () => void;
@@ -326,48 +329,112 @@ export function createIndoreScene(
   const scene = new T.Scene();
   const textures: IndoreTextures = createIndoreTextures();
 
-  // Warm, vibrant Indian city sky matching the aesthetic of other themes
-  const skyColor = new T.Color(0xf0e9db);
+  // Professional warm lighting matching premium themed maps
+  const skyColor = new T.Color(0xe8e4d8);  // Softer neutral background
   scene.background = skyColor;
-  scene.fog = new T.Fog(0xf0e9db, 7000, 20000);
+  scene.fog = new T.Fog(0xe8e4d8, 5000, 15000);
 
-  // Warm sunlight matching the city theme's golden aesthetic
-  const sun = new T.DirectionalLight(0xfff4e0, 2.2);
-  sun.position.set(1800, 3000, -1400);
+  // Golden hour sunlight (stronger, more vibrant)
+  const sun = new T.DirectionalLight(0xfff8e8, 2.6);
+  sun.position.set(1600, 2800, -1200);
   sun.castShadow = true;
   sun.shadow.mapSize.set(2048, 2048);
-  sun.shadow.camera.near = 500;
-  sun.shadow.camera.far = 7500;
-  const sc = 2200;
+  sun.shadow.camera.near = 400;
+  sun.shadow.camera.far = 6000;
+  const sc = 2000;
   sun.shadow.camera.left = -sc;
   sun.shadow.camera.right = sc;
   sun.shadow.camera.top = sc;
   sun.shadow.camera.bottom = -sc;
-  sun.shadow.bias = -0.00025;
-  sun.shadow.normalBias = 0.5;
+  sun.shadow.bias = -0.0003;
+  sun.shadow.normalBias = 0.6;
   scene.add(sun);
   scene.add(sun.target);
 
-  // Warm ambient hemisphere matching themed maps
-  const hemi = new T.HemisphereLight(0xfff9ed, 0xd4c8b4, 1.6);
+  // Warm ambient with stronger fill
+  const hemi = new T.HemisphereLight(0xfffdf5, 0xd8cbb8, 1.8);
   scene.add(hemi);
 
-  // Soft fill light for depth
-  const fill = new T.DirectionalLight(0xffecd4, 0.5);
-  fill.position.set(-1600, 1000, 1400);
+  // Enhanced fill light for depth and vibrancy
+  const fill = new T.DirectionalLight(0xffe8c8, 0.65);
+  fill.position.set(-1400, 900, 1200);
   scene.add(fill);
 
-  // Ground plane
+  // Professional themed map foundation (like Malwa-Nagar coastal/beach/mountain themes)
+  // Deep base plinth for miniature diorama effect
+  const plinth = new T.Mesh(
+    new T.BoxGeometry(3200, 22, 2800),
+    new T.MeshStandardMaterial({
+      color: 0x5a686e, // Professional base color like coastal theme
+      roughness: 0.95,
+      metalness: 0.05,
+    }),
+  );
+  plinth.position.set(0, -11, 0);
+  plinth.receiveShadow = true;
+  scene.add(plinth);
+
+  // Upper ground layer with professional GIS texture
   const groundMat = new T.MeshStandardMaterial({
     map: textures.ground,
+    color: 0xd6d3be, // Professional land color matching coastal theme
     roughness: 0.96,
     metalness: 0.0,
   });
-  const ground = new T.Mesh(new T.PlaneGeometry(24000, 24000), groundMat);
+  const ground = new T.Mesh(new T.PlaneGeometry(3200, 2800), groundMat);
   ground.rotation.x = -Math.PI / 2;
-  ground.position.y = -0.08;
+  ground.position.set(0, -0.08, 0);
   ground.receiveShadow = true;
   scene.add(ground);
+
+  // Elevated border walls (like mountains in reference image)
+  const borderHeight = 45;
+  const borderThickness = 8;
+  const borderColor = 0x6a8a5a; // Green mountain color
+  
+  // North wall
+  // Border walls removed per user request - clean flat platform
+  // const northWall = new T.Mesh(
+  //   new T.BoxGeometry(3200 + borderThickness * 2, borderHeight, borderThickness),
+  //   new T.MeshStandardMaterial({ color: borderColor, roughness: 0.95 })
+  // );
+  // northWall.position.set(0, borderHeight / 2, -1400 - borderThickness / 2);
+  // northWall.castShadow = true;
+  // scene.add(northWall);
+  
+  // South wall
+  // const southWall = new T.Mesh(
+  //   new T.BoxGeometry(3200 + borderThickness * 2, borderHeight, borderThickness),
+  //   new T.MeshStandardMaterial({ color: borderColor, roughness: 0.95 })
+  // );
+  // southWall.position.set(0, borderHeight / 2, 1400 + borderThickness / 2);
+  // southWall.castShadow = true;
+  // scene.add(southWall);
+  
+  // West wall
+  // const westWall = new T.Mesh(
+  //   new T.BoxGeometry(borderThickness, borderHeight, 2800),
+  //   new T.MeshStandardMaterial({ color: borderColor, roughness: 0.95 })
+  // );
+  // westWall.position.set(-1600 - borderThickness / 2, borderHeight / 2, 0);
+  // westWall.castShadow = true;
+  // scene.add(westWall);
+  
+  // East wall
+  // const eastWall = new T.Mesh(
+  //   new T.BoxGeometry(borderThickness, borderHeight, 2800),
+  //   new T.MeshStandardMaterial({ color: borderColor, roughness: 0.95 })
+  // );
+  // eastWall.position.set(1600 + borderThickness / 2, borderHeight / 2, 0);
+  // eastWall.castShadow = true;
+  // scene.add(eastWall);
+
+  // Subtle platform edge frame (thin line to define boundary)
+  const frameGeo = new T.EdgesGeometry(new T.BoxGeometry(3220, 3, 2820));
+  const frameMat = new T.LineBasicMaterial({ color: 0xb0a898, transparent: true, opacity: 0.3 });  // Very subtle
+  const frame = new T.LineSegments(frameGeo, frameMat);
+  frame.position.set(0, 0.5, 0);
+  scene.add(frame);
 
   // Six-ward ground overlays (subtle tinted polygons + crisp borders) & heatmap polygons
   const wardFillGroup = new T.Group();
@@ -382,7 +449,9 @@ export function createIndoreScene(
   >;
 
   for (const wDef of INDORE_WARDS) {
-    const shape = new T.Shape(wDef.polygon.map(([x, z]) => new T.Vector2(x, -z)));
+    // Use clipped polygon that stays within map bounds
+    const polygon = CLIPPED_WARD_POLYGONS[wDef.id];
+    const shape = new T.Shape(polygon.map(([x, z]) => new T.Vector2(x, -z)));
     const geo = new T.ShapeGeometry(shape);
     geo.rotateX(-Math.PI / 2);
     const mat = new T.MeshBasicMaterial({
@@ -397,8 +466,8 @@ export function createIndoreScene(
     mesh.position.y = 0.04;
     wardFillGroup.add(mesh);
 
-    // Boundary outline slightly raised above ground
-    const pts = [...wDef.polygon, wDef.polygon[0]].map(
+    // Boundary outline slightly raised above ground (using clipped polygon)
+    const pts = [...polygon, polygon[0]].map(
       ([x, z]) => new T.Vector3(x, 0.9, z),
     );
     const lineGeo = new T.BufferGeometry().setFromPoints(pts);
@@ -1142,6 +1211,160 @@ export function createIndoreScene(
   infraGroup.add(propsGroup);
   scene.add(infraGroup);
 
+  // ─── Infrastructure Highlight Layer ───────────────────────────
+  const infraHighlightGroup = new T.Group();
+  scene.add(infraHighlightGroup);
+  const infraData = extractInfrastructure(city);
+
+  // Materials for each infrastructure type
+  const infraMaterials: Record<string, T.Material> = {
+    bridges:        new T.LineBasicMaterial({ color: 0xe09b21, linewidth: 4, transparent: true, opacity: 0.95 }),
+    pipelines:      new T.LineBasicMaterial({ color: 0x2b87a8, linewidth: 3, transparent: true, opacity: 0.9 }),
+    roads:          new T.LineBasicMaterial({ color: 0x168474, linewidth: 3, transparent: true, opacity: 0.85 }),
+    universities:   new T.MeshBasicMaterial({ color: 0x5b6ea8, transparent: true, opacity: 0.55, side: T.DoubleSide }),
+    hospitals:      new T.MeshBasicMaterial({ color: 0xd93829, transparent: true, opacity: 0.55, side: T.DoubleSide }),
+    industrial:     new T.MeshBasicMaterial({ color: 0x586e75, transparent: true, opacity: 0.5, side: T.DoubleSide }),
+    railway:        new T.LineBasicMaterial({ color: 0x8B4513, linewidth: 4, transparent: true, opacity: 0.9 }),
+    parks:          new T.MeshBasicMaterial({ color: 0x29a860, transparent: true, opacity: 0.5, side: T.DoubleSide }),
+    public_transport: new T.MeshBasicMaterial({ color: 0x235963, transparent: true, opacity: 0.6, side: T.DoubleSide }),
+  };
+
+  // Glow (additive blending) versions for pulse effect
+  const infraGlowMaterials: Record<string, T.Material> = {
+    bridges:      new T.LineBasicMaterial({ color: 0xffcc44, linewidth: 8, transparent: true, opacity: 0.3, blending: T.AdditiveBlending }),
+    pipelines:    new T.LineBasicMaterial({ color: 0x44ccff, linewidth: 7, transparent: true, opacity: 0.25, blending: T.AdditiveBlending }),
+    roads:        new T.LineBasicMaterial({ color: 0x44ffcc, linewidth: 7, transparent: true, opacity: 0.25, blending: T.AdditiveBlending }),
+    universities: new T.MeshBasicMaterial({ color: 0x8899ff, transparent: true, opacity: 0.2, side: T.DoubleSide, blending: T.AdditiveBlending }),
+    hospitals:    new T.MeshBasicMaterial({ color: 0xff5566, transparent: true, opacity: 0.2, side: T.DoubleSide, blending: T.AdditiveBlending }),
+    industrial:   new T.MeshBasicMaterial({ color: 0x88aacc, transparent: true, opacity: 0.2, side: T.DoubleSide, blending: T.AdditiveBlending }),
+    railway:      new T.LineBasicMaterial({ color: 0xdd8844, linewidth: 8, transparent: true, opacity: 0.3, blending: T.AdditiveBlending }),
+    parks:        new T.MeshBasicMaterial({ color: 0x44ff88, transparent: true, opacity: 0.2, side: T.DoubleSide, blending: T.AdditiveBlending }),
+    public_transport: new T.MeshBasicMaterial({ color: 0x44aaff, transparent: true, opacity: 0.25, side: T.DoubleSide, blending: T.AdditiveBlending }),
+  };
+
+  // Flow line offset state for animated dash
+  const pipelineFlowLines: T.Line[] = [];
+  const pulseMeshes: T.Object3D[] = [];
+  let activeInfraType: InfrastructureType | null = null;
+
+  // Underground pipeline group: tubes shown below ground
+  const undergroundGroup = new T.Group();
+  undergroundGroup.visible = false;
+  scene.add(undergroundGroup);
+
+  function buildInfraHighlights(type: InfrastructureType) {
+    infraHighlightGroup.clear();
+    undergroundGroup.clear();
+    pipelineFlowLines.length = 0;
+    pulseMeshes.length = 0;
+    activeInfraType = type;
+
+    const items = infraData.get(type) ?? [];
+    if (!items.length) return;
+
+    const mat = infraMaterials[type];
+    const glowMat = infraGlowMaterials[type];
+    if (!mat) return;
+
+    for (const item of items) {
+      if (Array.isArray(item.geometry)) {
+        // Line geometry (roads, bridges, railway, pipelines)
+        const path = item.geometry as [number, number][];
+        if (path.length < 2) continue;
+
+        const yBase = type === 'pipelines' ? -4.5 : (type === 'bridges' ? 2.5 : 1.5);
+        const pts = path.map(p => new T.Vector3(p[0], yBase, p[1]));
+        const geo = new T.BufferGeometry().setFromPoints(pts);
+        const lineMesh = new T.Line(geo, mat);
+        infraHighlightGroup.add(lineMesh);
+
+        // Glow
+        const geoG = new T.BufferGeometry().setFromPoints(pts);
+        const glowLine = new T.Line(geoG, glowMat);
+        infraHighlightGroup.add(glowLine);
+        pulseMeshes.push(glowLine);
+
+        // For pipelines: also add underground 3D tubes
+        if (type === 'pipelines') {
+          const curve = new T.CatmullRomCurve3(pts);
+          const tubeGeo = new T.TubeGeometry(curve, Math.max(8, path.length), 0.55, 6, false);
+          const tubeMat2 = new T.MeshStandardMaterial({ color: 0x1a6fa8, metalness: 0.75, roughness: 0.3, transparent: true, opacity: 0.88 });
+          const tube = new T.Mesh(tubeGeo, tubeMat2);
+          undergroundGroup.add(tube);
+
+          // Flow line inside tube
+          const dashMat = new T.LineDashedMaterial({ color: 0x44ccff, linewidth: 2, dashSize: 12, gapSize: 8, transparent: true, opacity: 0.85 });
+          const flowPts = path.map(p => new T.Vector3(p[0], -4.5, p[1]));
+          const flowGeo = new T.BufferGeometry().setFromPoints(flowPts);
+          const flowLine = new T.Line(flowGeo, dashMat);
+          flowLine.computeLineDistances();
+          undergroundGroup.add(flowLine);
+          pipelineFlowLines.push(flowLine);
+        }
+
+        // For bridges: add end markers
+        if (type === 'bridges') {
+          for (const ep of [path[0], path[path.length - 1]]) {
+            const ringGeo = new T.RingGeometry(2.5, 4.5, 24);
+            const ringMat2 = new T.MeshBasicMaterial({ color: 0xffcc44, transparent: true, opacity: 0.5, side: T.DoubleSide, blending: T.AdditiveBlending });
+            const ring = new T.Mesh(ringGeo, ringMat2);
+            ring.rotation.x = -Math.PI / 2;
+            ring.position.set(ep[0], 2.6, ep[1]);
+            infraHighlightGroup.add(ring);
+            pulseMeshes.push(ring);
+          }
+        }
+
+      } else {
+        // Area geometry (buildings: universities, hospitals, industrial, parks)
+        const area = item.geometry as { rings: [number, number][][]; height: number };
+        const rings = area.rings.map(r => r.length > 1 ? r.slice(0, -1) : r);
+        if (!rings[0] || rings[0].length < 3) continue;
+        const h = (area.height || 6) + 1;
+
+        try {
+          const vectors = rings.map(r => r.map(([x, y]) => new T.Vector2(x, y)));
+          const shape = new T.Shape(vectors[0]);
+          const shapeGeo = new T.ShapeGeometry(shape);
+          shapeGeo.rotateX(-Math.PI / 2);
+
+          // Highlight cap on top of building
+          const capMesh = new T.Mesh(shapeGeo, mat);
+          capMesh.position.y = h;
+          infraHighlightGroup.add(capMesh);
+
+          // Glow halo above
+          const glowGeo = new T.ShapeGeometry(shape);
+          glowGeo.rotateX(-Math.PI / 2);
+          const haloMesh = new T.Mesh(glowGeo, glowMat);
+          haloMesh.position.y = h + 1.5;
+          infraHighlightGroup.add(haloMesh);
+          pulseMeshes.push(haloMesh);
+
+          // Outline rings on rooftop perimeter
+          for (const ring of rings) {
+            const outPts = [...ring, ring[0]].map(p => new T.Vector3(p[0], h + 0.5, p[1]));
+            const outGeo = new T.BufferGeometry().setFromPoints(outPts);
+            const outLine = new T.Line(outGeo, mat);
+            infraHighlightGroup.add(outLine);
+          }
+        } catch { /* skip bad geometry */ }
+      }
+    }
+
+    // Show underground tubes for pipelines
+    undergroundGroup.visible = type === 'pipelines';
+  }
+
+  function clearInfraHighlights() {
+    infraHighlightGroup.clear();
+    undergroundGroup.clear();
+    pipelineFlowLines.length = 0;
+    pulseMeshes.length = 0;
+    activeInfraType = null;
+    undergroundGroup.visible = false;
+  }
+
   // Economic Activity Markers (subtle translucent vertical beacon columns scaled by ward GDP share)
   const econGroup = new T.Group();
   const econCols: Partial<Record<WardId, T.Mesh>> = {};
@@ -1295,7 +1518,7 @@ export function createIndoreScene(
   scene.add(densityMesh);
 
   // Instanced Vehicles (6 realistic Indian classes including Trucks!)
-  const MAX_PER_KIND = 520;
+  const MAX_PER_KIND = 1800;  // Increased for very dense traffic (was 850)
   const vBodyMat = new T.MeshStandardMaterial({ color: 0xffffff, roughness: 0.42, metalness: 0.24 });
   const vGlassMat = new T.MeshStandardMaterial({ color: 0x263238, roughness: 0.2, metalness: 0.5 });
   const vYellowMat = new T.MeshStandardMaterial({ color: 0xe3b129, roughness: 0.5 });
@@ -1370,16 +1593,16 @@ export function createIndoreScene(
     ),
   };
 
-  // Instanced Pedestrians - more visible and detailed
-  const MAX_PEDS = 850; // Increased pedestrian count
+  // Instanced Pedestrians - highly visible miniature figures
+  const MAX_PEDS = 6000;  // Increased for very dense pedestrian traffic (was 3200)
   const pedBody = new T.InstancedMesh(
-    new T.CylinderGeometry(0.22, 0.26, 1.35, 7), // Slightly larger body
-    new T.MeshStandardMaterial({ color: 0xffffff, roughness: 0.86 }),
+    new T.CylinderGeometry(0.28, 0.32, 1.55, 8), // Larger, more visible
+    new T.MeshStandardMaterial({ color: 0xffffff, roughness: 0.84 }),
     MAX_PEDS,
   );
   const pedHead = new T.InstancedMesh(
-    new T.SphereGeometry(0.19, 7, 6), // Larger head
-    new T.MeshStandardMaterial({ color: 0x6e4d3c, roughness: 0.84 }),
+    new T.SphereGeometry(0.22, 8, 7), // Larger head
+    new T.MeshStandardMaterial({ color: 0x6e4d3c, roughness: 0.82 }),
     MAX_PEDS,
   );
   pedBody.count = pedHead.count = 0;
@@ -1400,6 +1623,7 @@ export function createIndoreScene(
     economy: CityEconomyBundle,
     cameraDist: number,
     elapsedSec: number,
+    infraType: InfrastructureType | null,
   ) {
     const isClose = cameraDist < 3400;
     const isUltraFar = cameraDist > 6000;
@@ -1590,8 +1814,8 @@ export function createIndoreScene(
       }
     }
 
-    // Pedestrians - always visible when enabled, more prominent
-    if (layers.pedestrians && curSim.pedestriansEnabled && cameraDist < 3500) { // Increased range
+    // Pedestrians - always visible like miniature figures in diorama
+    if (layers.pedestrians && curSim.pedestriansEnabled && cameraDist < 4500) { // Increased range
       const pCount = Math.min(MAX_PEDS, curSim.pedestrians.length);
       pedBody.count = pedHead.count = pCount;
       for (let i = 0; i < pCount; i++) {
@@ -1614,6 +1838,32 @@ export function createIndoreScene(
       pedHead.instanceMatrix.needsUpdate = true;
     } else {
       pedBody.count = pedHead.count = 0;
+    }
+
+    // Infrastructure highlights with animated pulse + flow
+    const pulseFactor = 0.5 + 0.5 * Math.sin(elapsedSec * 2.8);
+
+    if (infraType !== activeInfraType) {
+      if (infraType) buildInfraHighlights(infraType);
+      else clearInfraHighlights();
+    }
+
+    // Animate pulse meshes (glow + rings)
+    for (const obj of pulseMeshes) {
+      if (obj instanceof T.Mesh && obj.material instanceof T.Material) {
+        (obj.material as T.MeshBasicMaterial).opacity = 0.12 + pulseFactor * 0.22;
+        obj.material.needsUpdate = true;
+      } else if (obj instanceof T.Line && obj.material instanceof T.Material) {
+        (obj.material as T.LineBasicMaterial).opacity = 0.15 + pulseFactor * 0.25;
+        obj.material.needsUpdate = true;
+      }
+    }
+
+    // Animate flow lines (pipeline dash offset)
+    for (const fl of pipelineFlowLines) {
+      if (fl.material instanceof T.LineDashedMaterial) {
+        (fl.material as unknown as { dashOffset: number }).dashOffset = -(elapsedSec * 18);
+      }
     }
   }
 
