@@ -11,6 +11,7 @@ import {
   runSimulation,
   PRESET_POLICIES as presets,
 } from "@/lib/engine/simulate";
+import { scenarios } from "./cockpit/analytics";
 import { evaluateGuardrails } from "@/lib/engine/guardrails";
 import { getTemporalPainPoints } from "@/lib/engine/painPoints";
 import { buildCityRenderSnapshot } from "@/lib/render/snapshotAdapter";
@@ -66,10 +67,11 @@ function useModel() {
       mode === "crisis" ? { 3: shock } : ({} as Record<number, ShockEvent>),
     [mode, shock],
   );
-  const history = useMemo(
-    () => runSimulation(policy, shocks),
-    [policy, shocks],
+  const comparison = useMemo(
+    () => scenarios(s.theme, policy, shocks),
+    [s.theme, policy, shocks],
   );
+  const history = comparison.activeHistory;
   const audit = useMemo(
     () => evaluateGuardrails(history, policy),
     [history, policy],
@@ -92,6 +94,8 @@ function useModel() {
   }, [year, playing]);
   return {
     ...s,
+    ...comparison,
+    activeYear: year,
     set,
     history,
     shocks,

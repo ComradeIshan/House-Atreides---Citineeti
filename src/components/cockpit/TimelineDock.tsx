@@ -1,62 +1,360 @@
-import { memo } from "react";
+import { useId, useRef, useState } from "react";
 import {
   ResponsiveContainer,
-  LineChart,
+  ComposedChart,
+  Area,
   Line,
   ReferenceLine,
+  ReferenceDot,
+  Tooltip,
+  XAxis,
   YAxis,
 } from "recharts";
-import { Play, Pause } from "lucide-react";
-import { useCity, base, money, capex } from "../CityProvider";
-const Spark = memo(function Spark({
-  k,
-}: {
-  k: "GDP" | "debt" | "CSI" | "H_infra";
-}) {
-  const { now, history, year } = useCity();
+import {
+  Play,
+  Pause,
+  X,
+  HeartPulse,
+  ShieldCheck,
+  Users,
+  Truck,
+  Waves,
+  ArrowRight,
+} from "lucide-react";
+import { percent, signed } from "./analytics";
+import { useCity, money } from "../CityProvider";
+
+const labels = {
+  GDP: "City GDP",
+  debt: "Municipal debt",
+  CSI: "Citizen mood",
+  H_infra: "Road health",
+};
+const green = "#1E4D3B",
+  amber = "#D97706",
+  red = "#BE123C";
+function Gauge({ value }: { value: number }) {
   return (
-    <div className="spark">
-      <small>
-        {
-          {
-            GDP: "City GDP",
-            debt: "Municipal debt",
-            CSI: "Citizen mood",
-            H_infra: "Road health",
-          }[k]
-        }
-      </small>
-      <strong>
-        {k === "GDP" || k === "debt"
-          ? money(now[k])
-          : now[k].toFixed(1) + " / 100"}
-      </strong>
-      <ResponsiveContainer width="100%" height={37} minWidth={1}>
-        <LineChart data={history.map((r, i) => ({ v: r[k], b: base[i][k] }))}>
-          <YAxis hide domain={["auto", "auto"]} />
-          <Line
-            dataKey="b"
-            stroke="#a6ada8"
-            strokeDasharray="4 3"
-            dot={false}
-            isAnimationActive={false}
-          />
-          <Line
-            type="monotone"
-            dataKey="v"
-            strokeWidth={2}
-            stroke={k === "debt" ? "#b56848" : "#28755a"}
-            dot={false}
-            isAnimationActive={false}
-          />
-          <ReferenceLine x={year} stroke="#434d47" strokeDasharray="2 2" />
-        </LineChart>
-      </ResponsiveContainer>
-    </div>
+    <svg
+      aria-hidden
+      viewBox="0 0 60 34"
+      style={{ width: "23%", height: "auto", maxWidth: 56 }}
+      className="self-center"
+    >
+      <path
+        d="M4 30 A26 26 0 0 1 56 30"
+        stroke="#E2E4DF"
+        strokeWidth="6"
+        fill="none"
+      />
+      <path
+        d="M4 30 A26 26 0 0 1 56 30"
+        stroke={green}
+        strokeWidth="6"
+        fill="none"
+        pathLength="100"
+        strokeDasharray={`${value} 100`}
+        className="transition-all duration-300"
+      />
+      <path
+        d="M30 27 L8 30 L30 33 Z"
+        fill={green}
+        style={{
+          transformOrigin: "30px 30px",
+          transform: `rotate(${value * 1.8}deg)`,
+          transition: "transform 300ms",
+        }}
+      />
+      <circle cx="30" cy="30" r="3" fill={green} />
+    </svg>
   );
-});
+}
+function Spark({ k }: { k: keyof typeof labels }) {
+  const {
+    now,
+    activeHistory: history,
+    activeYear: year,
+    statusQuoHistory: base,
+    capexOnlyHistory: capex,
+  } = useCity();
+  const id = useId();
+  const dialog = useRef<HTMLDialogElement>(null);
+  const [open, setOpen] = useState(false);
+  const saved = capex[year].debt - now.debt;
+  const isMoney = k === "GDP" || k === "debt";
+  const [badge, tone] = {
+    GDP: [
+      percent(now.GDP, base[year].GDP) + " vs SQ",
+      now.GDP >= base[year].GDP ? green : red,
+    ],
+    debt: [
+      saved > 0
+        ? money(saved) + " saved vs CapEx"
+        : saved < 0
+          ? "+" + money(-saved) + " vs CapEx"
+          : money(0) + " vs CapEx",
+      saved < 0 ? red : green,
+    ],
+    CSI:
+      now.CSI >= 70
+        ? ["Thriving", green]
+        : now.CSI >= 48
+          ? ["Stable", amber]
+          : ["At Risk", "#BE123C"],
+    H_infra:
+      now.backlog > 0
+        ? [money(now.backlog) + " gap", "#BE123C"]
+        : ["₹0 backlog", green],
+  }[k];
+  const data = history.map((row, i) => ({
+    year: i,
+    current: row[k],
+    sq: base[i][k],
+    capital: capex[i][k],
+  }));
+  function plot(large: boolean) {
+    const showCapital = large || k === "debt" || k === "H_infra";
+    const values = data.flatMap((r) =>
+      showCapital ? [r.current, r.sq, r.capital] : [r.current, r.sq],
+    );
+    const domain = isMoney
+      ? [Math.min(...values), Math.max(...values)]
+      : [0, 100];
+    return (
+      <ResponsiveContainer width="100%" height={large ? 280 : 34} minWidth={1}>
+        <ComposedChart
+          data={data}
+          accessibilityLayer={large}
+          margin={
+            large
+              ? { top: 26, right: 16, left: 8, bottom: 0 }
+              : { top: 6, right: 6, left: 6, bottom: 6 }
+          }
+        >
+          {!large && (
+            <defs>
+              <linearGradient id={id} x1="0" y1="0" x2="0" y2="1">
+                <stop stopColor={green} stopOpacity={0.27} />
+                <stop offset="100%" stopColor={green} stopOpacity={0.02} />
+              </linearGradient>
+            </defs>
+          )}
+          <XAxis
+            hide={!large}
+            dataKey="year"
+            scale="point"
+            interval={1}
+            tickFormatter={(v) => "Y" + v}
+            tickLine={false}
+          />
+          <YAxis
+            hide={!large}
+            domain={domain}
+            allowDataOverflow
+            width={65}
+            tickLine={false}
+            axisLine={false}
+          />
+          <Tooltip
+            cursor={false}
+            isAnimationActive={false}
+            position={large ? undefined : { y: -35, x: 0 }}
+            allowEscapeViewBox={{ y: true }}
+            content={({ active, payload }) => {
+              const row = data[payload?.[0]?.payload?.year];
+              if (!active || !row) return null;
+              const fmt = (n: number) =>
+                large
+                  ? (isMoney ? "₹" : "") +
+                    n.toLocaleString("en-IN", { maximumFractionDigits: 15 }) +
+                    (isMoney ? " Cr" : " / 100")
+                  : n.toLocaleString("en-IN", { maximumFractionDigits: 1 });
+              return (
+                <div className="rounded-lg border border-stone-200 bg-white px-2 py-1 text-[10px] leading-tight shadow-sm">
+                  <b>
+                    Y{row.year} · {large ? "Current Policy" : "Policy"}{" "}
+                    {fmt(row.current)}
+                  </b>
+                  <div>
+                    {large ? "Status-Quo" : "SQ"} {fmt(row.sq)}
+                  </div>
+                  <div>CapEx-Only {fmt(row.capital)}</div>
+                </div>
+              );
+            }}
+          />
+          {!large && (
+            <Area
+              dataKey="current"
+              type="monotone"
+              stroke="none"
+              activeDot={false}
+              fill={`url(#${id})`}
+              fillOpacity={1}
+              isAnimationActive={false}
+            />
+          )}
+          <Line
+            dataKey="sq"
+            type="monotone"
+            stroke="#94A3B8"
+            strokeDasharray="3 3"
+            strokeWidth={1.15}
+            dot={false}
+            activeDot={false}
+            isAnimationActive={false}
+          />
+          {showCapital && (
+            <Line
+              dataKey="capital"
+              type="monotone"
+              stroke={amber}
+              strokeDasharray="1 3"
+              strokeLinecap="round"
+              strokeWidth={1.5}
+              dot={false}
+              isAnimationActive={false}
+            />
+          )}
+          <Line
+            dataKey="current"
+            type="monotone"
+            stroke={green}
+            strokeWidth={large ? 2.3 : 1.8}
+            dot={false}
+            activeDot={false}
+            isAnimationActive={false}
+          />
+          {large ? (
+            <ReferenceLine
+              x={5}
+              stroke={amber}
+              strokeDasharray="3 3"
+              label={{ value: "Y5 cliff", position: "top", fill: amber }}
+            />
+          ) : (
+            <ReferenceLine
+              x={year}
+              stroke={green}
+              strokeDasharray="2 2"
+              shape={({ x1, y1, y2 }) => (
+                <line
+                  x1={0}
+                  x2={0}
+                  y1={y1}
+                  y2={y2}
+                  stroke={green}
+                  strokeDasharray="2 2"
+                  style={{
+                    transform: `translateX(${x1}px)`,
+                    transition: "transform 200ms",
+                  }}
+                />
+              )}
+            />
+          )}
+          <ReferenceDot
+            x={year}
+            y={now[k]}
+            r={4}
+            fill={green}
+            stroke="white"
+            strokeWidth={1.4}
+            className="[&_circle]:transition-all [&_circle]:duration-200"
+            style={{
+              filter: "drop-shadow(0 0 3px " + green + "80)",
+            }}
+          />
+        </ComposedChart>
+      </ResponsiveContainer>
+    );
+  }
+  return (
+    <>
+      <button
+        type="button"
+        aria-haspopup="dialog"
+        className="spark relative px-2! text-left hover:bg-[#F5F3EE]"
+        onClick={() => {
+          setOpen(true);
+          dialog.current?.showModal();
+        }}
+      >
+        <div className="flex flex-wrap items-center justify-between gap-x-1">
+          <small>{labels[k]}</small>
+          <b
+            className="rounded-md px-1.5 py-0.5 text-[clamp(9px,0.72vw,11px)] font-semibold"
+            style={{
+              color: tone,
+              backgroundColor: tone === green ? "#E0F1E7" : tone + "15",
+            }}
+          >
+            {badge}
+          </b>
+        </div>
+        <strong>
+          {isMoney ? money(now[k]) : now[k].toFixed(1) + " / 100"}
+        </strong>
+        <div className="flex items-center gap-1">
+          <div className="min-w-0 flex-1">
+            {plot(false)}
+            <div className="grid grid-cols-3 text-center text-[9px] font-normal leading-tight text-stone-600">
+              <div className="text-left">Y0</div>
+              <div className="whitespace-nowrap">Y{year}</div>
+              <div className="text-right">Y10</div>
+            </div>
+          </div>
+          {!isMoney && <Gauge value={now[k]} />}
+        </div>
+      </button>
+      <dialog
+        ref={dialog}
+        aria-label={labels[k] + " comparison"}
+        onClose={() => setOpen(false)}
+        className="m-auto w-[min(94vw,660px)] rounded-2xl bg-[#F5F3EE] p-5 text-xs shadow-xl backdrop:bg-black/30"
+      >
+        <div className="flex items-center justify-between">
+          <b className="text-lg text-[#1E4D3B]">
+            {labels[k]} · {isMoney ? "₹ Cr" : "out of 100"}
+          </b>
+          <button
+            aria-label="Close comparison"
+            className="p-2"
+            onClick={() => dialog.current?.close()}
+          >
+            <X />
+          </button>
+        </div>
+        <div className="flex flex-wrap gap-4 py-2">
+          <b className="text-slate-600">┄ Status-Quo</b>
+          <b style={{ color: amber }}>⋯ CapEx-Only</b>
+          <b style={{ color: green }}>━ Current Policy</b>
+        </div>
+        {open && plot(true)}
+      </dialog>
+    </>
+  );
+}
+function impactTone(delta: number) {
+  return delta > 0
+    ? "bg-[#E0F1E7] text-[#1E4D3B]"
+    : delta < 0
+      ? "bg-amber-50 text-amber-800"
+      : "bg-slate-100 text-slate-600";
+}
 export default function TimelineDock() {
-  const { year, set, now, playing } = useCity();
+  const {
+    activeYear: year,
+    set,
+    now,
+    statusQuoHistory: base,
+    capexOnlyHistory: capex,
+    floodChange,
+    playing,
+  } = useCity();
+  const avoided = capex[year].debt - now.debt;
+  const jobs = Math.round((base[year].U_youth - now.U_youth) * 100000);
+  const freight = base[0].C_freight;
   return (
     <footer className="card">
       <div className="charts">
@@ -96,17 +394,49 @@ export default function TimelineDock() {
           <Spark key={k} k={k} />
         ))}
       </div>
-      <div className="impact">
-        <b>Human impact</b>
-        <span>{money(capex[year].debt - now.debt)} debt avoided vs CapEx</span>
-        <span>
-          {Math.round(
-            (base[year].U_youth - now.U_youth) * 100000,
-          ).toLocaleString("en-IN")}{" "}
-          youth jobs vs baseline
+      <div className="impact flex-nowrap! gap-2 text-[clamp(10px,0.88vw,13px)]! overflow-x-auto whitespace-nowrap tabular-nums [&_span]:inline-flex [&_span]:items-center [&_span]:gap-1.5 [&_span_b]:rounded-md [&_span_b]:px-1.5 [&_span_b]:py-0.5 [&_span_svg]:text-[#1E4D3B] [&_svg]:size-3.5!">
+        <b className="inline-flex items-center gap-1.5">
+          <HeartPulse className="text-[#1E4D3B]" />
+          Human impact
+        </b>
+        <span title="Debt avoided vs CapEx-Only">
+          <ShieldCheck />
+          Debt avoided <b className={impactTone(avoided)}>{money(avoided)}</b>
         </span>
-        <span>Freight index {now.C_freight.toFixed(1)}</span>
-        <a href="#ledger">Impact ledger ↓</a>
+        <span title="Youth jobs vs Status-Quo">
+          <Users />
+          Youth jobs{" "}
+          <b className={impactTone(jobs)}>
+            {jobs > 0 ? "+" : ""}
+            {jobs.toLocaleString("en-IN")}
+          </b>
+        </span>
+        <span
+          title={
+            floodChange === null
+              ? "No Year 3 flood loss to compare"
+              : "Peak GDP loss under Year 3 flood vs Status-Quo · negative means less loss"
+          }
+        >
+          <Waves />
+          Flood loss{" "}
+          <b className={impactTone(-(floodChange ?? 0))}>
+            {floodChange === null ? "—" : signed(floodChange * 100) + "%"}
+          </b>
+        </span>
+        <span title="Freight index • change from Year 0">
+          <Truck />
+          Freight index{" "}
+          <b className={impactTone(freight - now.C_freight)}>
+            {now.C_freight.toFixed(1)} ({percent(now.C_freight, freight)} vs Y0)
+          </b>
+        </span>
+        <a
+          className="inline-flex items-center gap-1 rounded-md bg-[#1E4D3B] px-2 py-1 text-white! hover:bg-[#29664e]"
+          href="#ledger"
+        >
+          Impact ledger <ArrowRight />
+        </a>
       </div>
     </footer>
   );

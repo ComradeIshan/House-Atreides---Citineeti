@@ -1,11 +1,17 @@
+import cityData from "@/data/city.json";
+import { allocation } from "./analytics";
+import { FundingBar } from "./LiveMetrics";
 import { useCity } from "../CityProvider";
 import { PRESET_POLICIES as P } from "@/lib/engine/simulate";
 import { rankInterventions } from "@/lib/engine/triageRanker";
 import { SlidersHorizontal } from "lucide-react";
+const budget = cityData.discretionaryBudgetCapCr;
 const ranks = rankInterventions();
 export default function LeftControlRail() {
-  const { mode, policy: p, patch, set, audit, shock } = useCity();
-  const used = parseFloat(audit.rules[0].observedValue.slice(1));
+  const { mode, policy: p, patch, set, history, shock } = useCity();
+  const { gross, grants } = allocation(history, p);
+  const used = gross - grants;
+  const utilization = (100 * used) / budget;
   return (
     <aside className="card rail">
       <h3>
@@ -33,22 +39,23 @@ export default function LeftControlRail() {
           style={{
             background:
               "conic-gradient(" +
-              (used > 100 ? "#bf4e36" : "#26755b") +
+              (used > budget ? "#bf4e36" : "#26755b") +
               " " +
-              used +
+              Math.min(100, utilization) +
               "%,#e8e7de 0)",
           }}
         >
-          <b>{Math.round(used)}%</b>
+          <b>{Math.round(utilization)}%</b>
         </div>
         <div>
           <small>Annual allocation</small>
           <strong>
-            ₹{used} <small>/ 100 Cr</small>
+            ₹{used.toFixed(1)} <small>/ {budget} Cr</small>
           </strong>
           <small>Net cost after grants</small>
         </div>
       </div>
+      <FundingBar />
       {mode === "crisis" && (
         <section className="shock">
           <strong>Year 3 shocks</strong>

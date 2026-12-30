@@ -2,12 +2,14 @@
 import { useEffect, useState } from "react";
 import { Sparkles, Camera } from "lucide-react";
 import CityProvider, {
-  base,
+  base as initialBaseline,
   useCity,
   disclaimer,
   money,
 } from "@/components/CityProvider";
 import { PRESET_POLICIES as P } from "@/lib/engine/simulate";
+import { signed } from "@/components/cockpit/analytics";
+import { LiveMetrics } from "@/components/cockpit/LiveMetrics";
 import Brand from "@/components/Brand";
 import { World } from "@/components/world/World";
 import ChoroplethMinimap from "@/components/world/ChoroplethMinimap";
@@ -20,14 +22,13 @@ import TimelineDock from "@/components/cockpit/TimelineDock";
 import AiPartnerSidebar from "@/components/cockpit/AiPartnerSidebar";
 import MoneyHumanLedger from "@/components/ledger/MoneyHumanLedger";
 import { buildCityRenderSnapshot } from "@/lib/render/snapshotAdapter";
-const opening = buildCityRenderSnapshot(base[0], P.statusQuo, "traffic");
+const opening = buildCityRenderSnapshot(
+  initialBaseline[0],
+  P.statusQuo,
+  "traffic",
+);
 const beats = [
-  [
-    "01",
-    "Malwa-Nagar",
-    "Meet 2.4 lakh residents in a city with ₹6,800 Cr GDP and ₹136 Cr annual revenue.",
-    "City",
-  ],
+  ["01", "City introduction", "", "City"],
   [
     "02",
     "The long route to the mills",
@@ -62,7 +63,18 @@ const beats = [
 function Cockpit() {
   const [beat, B] = useState(0),
     intro = beat < beats.length;
-  const { snap, camera, set, mode, year, now, drawer, audit, theme } = useCity();
+  const {
+    snap,
+    camera,
+    set,
+    mode,
+    year,
+    now,
+    drawer,
+    audit,
+    theme,
+    statusQuoHistory: base,
+  } = useCity();
   const themeMeta = THEME_META[theme];
   useEffect(() => {
     if (!intro) return;
@@ -125,8 +137,7 @@ function Cockpit() {
                                 : "#ab4732",
                           }}
                         >
-                          {d > 0 ? "+" : ""}
-                          {d.toFixed(1)}
+                          {signed(d)}
                           {i < 2 ? "%" : " pt"}
                         </b>
                       </small>
@@ -168,7 +179,7 @@ function Cockpit() {
         <div className="stage">
           {!intro && <LeftControlRail />}
           <section
-            className="viewport"
+            className="viewport @container"
             style={{
               background: `radial-gradient(ellipse at center, ${themeMeta.palette.bgRadial}, transparent 75%), radial-gradient(${themeMeta.palette.bgDot} 0.7px, transparent 1px) 0 0/17px 17px`,
             }}
@@ -185,15 +196,20 @@ function Cockpit() {
                   <small>Chapter {beats[beat][0]} / 04</small>
                   <ThemeSelector compact />
                 </div>
-                <h2>{beats[beat][1]}</h2>
-                <p>{beats[beat][2]}</p>
+                <h2>{beat === 0 ? themeMeta.name : beats[beat][1]}</h2>
+                <p>
+                  {beat === 0
+                    ? `Meet ${base[0].pop.toLocaleString("en-IN")} residents in a city with ${money(base[0].GDP)} GDP and ${money(base[0].R_mun)} annual revenue.`
+                    : beats[beat][2]}
+                </p>
                 <button onClick={() => B(beat + 1)}>Continue →</button>
               </article>
             ) : (
               <>
                 <div className="maptitle">
-                  Malwa-Nagar <small> · Year {year} · {themeMeta.name}</small>
+                  {themeMeta.name} <small> · Year {year}</small>
                 </div>
+                <LiveMetrics />
                 <ThemeSelector />
                 <span
                   className={
