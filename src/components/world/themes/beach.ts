@@ -1,6 +1,7 @@
 import * as T from "three";
 import { centers, paths, river, type Pt } from "../plan";
 import { createBuilder } from "./helpers";
+import { buildClippedRailway } from "./railTunnel";
 import {
   drawDetailedBuilding,
   drawPalm,
@@ -419,20 +420,26 @@ function buildBeach(_hero: boolean, expanded: boolean): ThemeBuildResult {
     for (const dx of [-6, 6]) add(x + dx, z, 1, 1, 78, 1.45, "#fff8eb");
   }
 
-  // Coastal tram/rail corridor + animated tourist tram!
-  const railStart = expanded ? EXP_MIN_Z + 5 : 113;
-  const railEnd = expanded ? EXP_MAX_Z - 5 : 607;
+  // Coastal tram/rail corridor with covered portals & clipped tourist tram!
+  const railStart = expanded ? EXP_MIN_Z + 8 : 113;
+  const railEnd = expanded ? EXP_MAX_Z - 8 : 607;
   for (let z = railStart; z < railEnd; z += 5) add(615, z, 0, 12, 2, 0.9, "#a39175");
   for (const x of [612, 618]) add(x, centerZ, 0.85, 1, railEnd - railStart, 0.5, "#6b665d");
-  const tramGroup = new T.Group();
-  for (let j = 0; j < 6; j++) {
-    const car = new T.Mesh(new T.BoxGeometry(8.8, 5.8, 16), new T.MeshStandardMaterial({ color: j % 2 === 0 ? "#2c96a3" : "#ea7a57" }));
-    car.position.set(0, 4.0, j * 17.5);
+  const tramGeo = new T.BoxGeometry(8.8, 5.8, 16);
+  const tramTeal = new T.MeshStandardMaterial({ color: "#2c96a3" });
+  const tramCoral = new T.MeshStandardMaterial({ color: "#ea7a57" });
+  const tramCars = Array.from({ length: 6 }, (_, j) => {
+    const car = new T.Mesh(tramGeo, j % 2 === 0 ? tramTeal : tramCoral);
+    car.position.y = 4.0;
     car.castShadow = true;
-    tramGroup.add(car);
-  }
-  tramGroup.position.set(615, 0, 260);
-  group.add(tramGroup);
+    return car;
+  });
+  const railway = buildClippedRailway(group, 615, railStart, railEnd, tramCars, 16, 17.5, 48, {
+    stone: "#e8dfc9",
+    trim: "#fff8eb",
+    roof: "#2c96a3",
+    interior: "#253033",
+  });
 
   const meshes = flushBatches(group, [box, tree, round, spire, detailBox], detailObjects);
   const tintTargets = meshes.filter((m) => m.batch === box);
@@ -445,8 +452,7 @@ function buildBeach(_hero: boolean, expanded: boolean): ThemeBuildResult {
     animate(tMs, dt) {
       const ts = tMs * 0.001;
       for (let i = 0; i < rotorGroups.length; i++) rotorGroups[i].rotation.z -= dt * (1.5 + i * 0.2);
-      const span = railEnd - railStart + 160;
-      tramGroup.position.z = railStart - 130 + ((ts * 48) % span);
+      railway.update(ts);
       for (const b of boats) {
         const ang = ts * b.speed + b.phase;
         const x = b.cx + Math.cos(ang) * b.rx;

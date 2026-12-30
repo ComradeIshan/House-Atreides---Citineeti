@@ -29,8 +29,12 @@ function disposeObjectTree(root: T.Object3D) {
 }
 
 function start(el: HTMLDivElement, initialProps: Props) {
-  const renderer = new T.WebGLRenderer({ antialias: true, alpha: true });
-  renderer.setPixelRatio(Math.min(devicePixelRatio, 1.65));
+  const renderer = new T.WebGLRenderer({
+    antialias: true,
+    alpha: true,
+    powerPreference: "high-performance",
+  });
+  renderer.setPixelRatio(Math.min(devicePixelRatio, 1.5));
   renderer.shadowMap.enabled = true;
   renderer.shadowMap.type = T.PCFShadowMap;
   renderer.shadowMap.autoUpdate = false;
@@ -182,6 +186,15 @@ function start(el: HTMLDivElement, initialProps: Props) {
   craneBoom.position.set(254, 21, 390);
   constructionGroup.add(craneBase, craneBoom);
 
+  // Shared cached geometries & materials for moving vehicles (avoids duplicate GPU allocations)
+  const carCabGeo = new T.BoxGeometry(2.9, 1.3, 2.8);
+  const carCabMat = new T.MeshStandardMaterial({ color: "#dfe7db" });
+  const carBodyShortGeo = new T.BoxGeometry(3, 3, 6);
+  const carBodyLongGeo = new T.BoxGeometry(3, 3, 10);
+  const carPaletteMats = ["#faf2d8", "#b95e2e", "#e8ad42", "#416171"].map(
+    (c) => new T.MeshStandardMaterial({ color: c }),
+  );
+
   // Traffic flow lines & vehicles on fixed road graph paths
   const moving = Object.entries(paths).map(([id, ps]) => {
     const isBridgeA = id === "e_w3_w2";
@@ -224,17 +237,14 @@ function start(el: HTMLDivElement, initialProps: Props) {
     }
     const cars = Array.from({ length: isBridgeA ? 5 : 7 }, (_, j) => {
       const car = new T.Group();
-      block(
-        car,
-        0,
-        0,
-        1.6,
-        3,
-        j % 3 ? 6 : 10,
-        3,
-        ["#faf2d8", "#b95e2e", "#e8ad42", "#416171"][j % 4],
+      const body = new T.Mesh(
+        j % 3 ? carBodyShortGeo : carBodyLongGeo,
+        carPaletteMats[j % 4],
       );
-      block(car, 0, 2, 3, 2.9, 2.8, 1.3, "#dfe7db");
+      body.position.set(0, 1.6, 0);
+      const cab = new T.Mesh(carCabGeo, carCabMat);
+      cab.position.set(0, 3, 2);
+      car.add(body, cab);
       g.add(car);
       return car;
     });

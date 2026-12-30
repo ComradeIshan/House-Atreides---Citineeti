@@ -1,6 +1,7 @@
 import * as T from "three";
 import { centers, names, paths, river, type Pt } from "../plan";
 import { createBuilder } from "./helpers";
+import { buildClippedRailway } from "./railTunnel";
 import {
   drawDetailedBuilding,
   drawTree,
@@ -412,30 +413,33 @@ function buildCity(_hero: boolean, expanded: boolean): ThemeBuildResult {
     for (const dx of [-6, 6]) add(x + dx, z, 1, 1, 73, 1.45, "#dfc292");
   }
 
-  // Full railway line north-to-south across entire map + ANIMATED TRAIN!
-  const railStart = expanded ? EXP_MIN_Z + 5 : 113;
-  const railEnd = expanded ? EXP_MAX_Z - 5 : 607;
+  // Full railway line north-to-south across entire map with covered tunnel portals & clipped train!
+  const railStart = expanded ? EXP_MIN_Z + 8 : 113;
+  const railEnd = expanded ? EXP_MAX_Z - 8 : 607;
   for (let z = railStart; z < railEnd; z += 5) add(615, z, 0, 12, 2, 0.9, "#876d54");
   for (const x of [612, 618]) add(x, centerZ, 0.85, 1, railEnd - railStart, 0.5, "#5c554d");
 
-  const trainGroup = new T.Group();
-  for (let j = 0; j < 7; j++) {
-    const car = new T.Mesh(
-      new T.BoxGeometry(8.8, 6.2, 16.5),
-      new T.MeshStandardMaterial({ color: j === 0 ? "#c84637" : "#2f5f73" }),
-    );
-    car.position.set(0, 4.4, j * 18.5);
+  const carBodyGeo = new T.BoxGeometry(8.8, 6.2, 16.5);
+  const carRoofGeo = new T.BoxGeometry(8.8, 1.1, 16.5);
+  const carRoofMat = new T.MeshStandardMaterial({ color: "#e8dabd" });
+  const locoMat = new T.MeshStandardMaterial({ color: "#c84637" });
+  const coachMat = new T.MeshStandardMaterial({ color: "#2f5f73" });
+  const trainCars = Array.from({ length: 7 }, (_, j) => {
+    const unit = new T.Group();
+    const car = new T.Mesh(carBodyGeo, j === 0 ? locoMat : coachMat);
+    car.position.y = 4.4;
     car.castShadow = true;
-    trainGroup.add(car);
-    const roofCar = new T.Mesh(
-      new T.BoxGeometry(8.8, 1.1, 16.5),
-      new T.MeshStandardMaterial({ color: "#e8dabd" }),
-    );
-    roofCar.position.set(0, 7.9, j * 18.5);
-    trainGroup.add(roofCar);
-  }
-  trainGroup.position.set(615, 0, 260);
-  group.add(trainGroup);
+    const roofCar = new T.Mesh(carRoofGeo, carRoofMat);
+    roofCar.position.y = 7.9;
+    unit.add(car, roofCar);
+    return unit;
+  });
+  const railway = buildClippedRailway(group, 615, railStart, railEnd, trainCars, 16.5, 18.5, 52, {
+    stone: "#d8cdb8",
+    trim: "#f2ece0",
+    roof: "#c26d3a",
+    interior: "#262320",
+  });
 
   // Subtle animated factory boiler smoke puffs in W2!
   const smokeMat = new T.MeshBasicMaterial({ color: "#f5f3ee", transparent: true, opacity: 0.45, depthWrite: false });
@@ -493,9 +497,8 @@ function buildCity(_hero: boolean, expanded: boolean): ThemeBuildResult {
     detailObjects,
     animate(tMs) {
       const ts = tMs * 0.001;
-      // Smooth continuous train loop along rail corridor
-      const span = railEnd - railStart + 160;
-      trainGroup.position.z = railStart - 130 + ((ts * 52) % span);
+      // Smoothly clipped train moving strictly between covered tunnel portals
+      railway.update(ts);
       // Rising factory smoke puffs
       for (const s of smokes) {
         const cyc = (ts * 0.35 + s.phase) % 1;
