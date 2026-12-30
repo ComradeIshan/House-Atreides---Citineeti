@@ -1,23 +1,18 @@
 "use client";
 import { useState, useMemo } from "react";
-import {
-  ArrowRight,
-  ArrowUpRight,
-  FileText,
-  Layers3,
-  MousePointer2,
-  X,
-} from "lucide-react";
+import Link from "next/link";
+import { ArrowRight, ArrowUpRight, MousePointer2 } from "lucide-react";
 import { World } from "@/components/world/World";
 import Brand from "@/components/Brand";
+import LandingSections from "@/components/pages/LandingSections";
 import { disclaimer, optimal } from "@/components/CityProvider";
 import { buildCityRenderSnapshot } from "@/lib/render/snapshotAdapter";
 import { PRESET_POLICIES } from "@/lib/engine/simulate";
 const en = ["Overview", "How It Works", "Math & RAG", "Tech Stack"],
-  hi = ["परिचय", "प्रक्रिया", "गणित और RAG", "तकनीक"];
+  hi = ["परिचय", "प्रक्रिया", "गणित और RAG", "तकनीक"],
+  routes = ["/overview", "/how-it-works", "/math-rag", "/tech-stack"];
 export default function Home() {
-  const [h, H] = useState(false),
-    [info, I] = useState(-1);
+  const [h, H] = useState(false);
   const snap = useMemo(
     () =>
       buildCityRenderSnapshot(optimal[5], PRESET_POLICIES.optimal, "traffic"),
@@ -34,9 +29,9 @@ export default function Home() {
         <Brand />
         <nav>
           {(h ? hi : en).map((x, i) => (
-            <button key={i} onClick={() => I(i)}>
+            <Link key={routes[i]} href={routes[i]}>
               {x}
-            </button>
+            </Link>
           ))}
         </nav>
         <button className="lang" onClick={() => H(!h)}>
@@ -62,9 +57,9 @@ export default function Home() {
           </p>
           <div className="row">
             {cta}
-            <button className="learn" onClick={() => I(1)}>
+            <Link className="learn" href="/how-it-works">
               {h ? hi[1] : en[1]} <ArrowUpRight size={15} />
-            </button>
+            </Link>
           </div>
           <div className="stats">
             {[
@@ -88,54 +83,7 @@ export default function Home() {
         </div>
       </section>
       <div className="fine">{disclaimer}</div>
-      <section className="comparison">
-        <article>
-          <FileText />
-          <div>
-            <h2>{h ? "स्थिर परियोजना रिपोर्ट" : "Static project PDF"}</h2>
-            {h
-              ? "केवल एक समय पर लागत का अनुमान।"
-              : "A cost estimate frozen at the time of approval."}
-          </div>
-        </article>
-        <article>
-          <Layers3 />
-          <div>
-            <h2>{h ? "दस वर्ष का सिमुलेशन" : "Live 10-year twin"}</h2>
-            {h
-              ? "निर्माण से लेकर रखरखाव तक हर साल का असर देखें।"
-              : "Follow freight, jobs and debt from construction to upkeep."}
-          </div>
-        </article>
-      </section>
-      {info >= 0 && (
-        <div className="shade" onClick={() => I(-1)}>
-          <article className="card about" onClick={(e) => e.stopPropagation()}>
-            <button aria-label="Close" onClick={() => I(-1)}>
-              <X />
-            </button>
-            <h2>{(h ? hi : en)[info]}</h2>
-            <p>
-              {
-                (h
-                  ? [
-                      "छह वार्डों में विकास, वित्त और नागरिक संतुष्टि पर नीतियों के असर की तुलना करें।",
-                      "शहर देखें, बजट चुनें और समयरेखा पर हर साल का परिणाम जाँचें।",
-                      "यातायात और वित्त मॉडल परिणाम निकालते हैं। जनसंख्या के अनुसार योजनाएँ चुनी जाती हैं।",
-                      "Next.js और Three.js से बना। सिमुलेशन आपके ब्राउज़र में चलता है।",
-                    ]
-                  : [
-                      "Test a municipal budget in Malwa-Nagar, a synthetic city with a market, mills, a university and a flood-prone riverbank. Compare three investment strategies without an account.",
-                      "Take the guided tour or skip to the sandbox. Pick a bridge site, change maintenance spending, then drag the timeline. Try a monsoon and compare your plan with the baseline.",
-                      "BPR congestion curves and Dijkstra routing estimate travel times. A yearly model links infrastructure, jobs and revenue. The audit retrieves population-eligible policy notes and inserts verified figures into a memo.",
-                      "Next.js, TypeScript and Tailwind power the interface. Three.js draws the city with a Canvas fallback. Recharts plots local simulations. Zod checks optional AI drafts.",
-                    ])[info]
-              }
-            </p>
-            {cta}
-          </article>
-        </div>
-      )}
+      <LandingSections hi={h} />
     </main>
   );
 }

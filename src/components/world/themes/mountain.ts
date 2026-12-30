@@ -1,6 +1,7 @@
 import * as T from "three";
 import { centers, paths, river, type Pt } from "../plan";
 import { createBuilder } from "./helpers";
+import { buildClippedRailway } from "./railTunnel";
 import {
   drawDetailedBuilding,
   drawPine,
@@ -401,20 +402,26 @@ function buildMountain(_hero: boolean, expanded: boolean): ThemeBuildResult {
     for (const dx of [-6, 6]) add(x + dx, z, 1, 1.2, span, 1.8, "#c2b8a3");
   }
 
-  // Full alpine railway line + animated mountain train!
-  const railStart = expanded ? EXP_MIN_Z + 5 : 113;
-  const railEnd = expanded ? EXP_MAX_Z - 5 : 607;
+  // Full alpine railway line with covered stone portals & clipped mountain train!
+  const railStart = expanded ? EXP_MIN_Z + 8 : 113;
+  const railEnd = expanded ? EXP_MAX_Z - 8 : 607;
   for (let z = railStart; z < railEnd; z += 5) add(615, z, 0, 12, 2, 0.9, "#6e5d4d");
   for (const x of [612, 618]) add(x, centerZ, 0.85, 1, railEnd - railStart, 0.5, "#4e4d4b");
-  const trainGroup = new T.Group();
-  for (let j = 0; j < 6; j++) {
-    const car = new T.Mesh(new T.BoxGeometry(8.8, 6.0, 16.5), new T.MeshStandardMaterial({ color: j === 0 ? "#8e3026" : "#435c4a" }));
-    car.position.set(0, 4.2, j * 18.5);
+  const carGeo = new T.BoxGeometry(8.8, 6.0, 16.5);
+  const locoMat = new T.MeshStandardMaterial({ color: "#8e3026" });
+  const coachMat = new T.MeshStandardMaterial({ color: "#435c4a" });
+  const trainCars = Array.from({ length: 6 }, (_, j) => {
+    const car = new T.Mesh(carGeo, j === 0 ? locoMat : coachMat);
+    car.position.y = 4.2;
     car.castShadow = true;
-    trainGroup.add(car);
-  }
-  trainGroup.position.set(615, 0, 260);
-  group.add(trainGroup);
+    return car;
+  });
+  const railway = buildClippedRailway(group, 615, railStart, railEnd, trainCars, 16.5, 18.5, 46, {
+    stone: "#b8b1a3",
+    trim: "#ddd6c8",
+    roof: "#435c4a",
+    interior: "#1f201e",
+  });
 
   const meshes = flushBatches(group, [box, tree, round, spire, detailBox], detailObjects);
   const tintTargets = meshes.filter((m) => m.batch === box);
@@ -426,8 +433,7 @@ function buildMountain(_hero: boolean, expanded: boolean): ThemeBuildResult {
     detailObjects,
     animate(tMs, dt) {
       const ts = tMs * 0.001;
-      const span = railEnd - railStart + 160;
-      trainGroup.position.z = railStart - 130 + ((ts * 46) % span);
+      railway.update(ts);
       puffs.forEach((p, i) => {
         const cyc = (ts * 0.5 + i * 0.17) % 1;
         p.position.y = 4 + cyc * 18;

@@ -1,6 +1,7 @@
 import * as T from "three";
 import { centers, paths, river, type Pt } from "../plan";
 import { createBuilder } from "./helpers";
+import { buildClippedRailway } from "./railTunnel";
 import {
   drawDetailedBuilding,
   drawTree,
@@ -513,23 +514,27 @@ function buildCoastal(_hero: boolean, expanded: boolean): ThemeBuildResult {
     for (const dx of [-6, 6]) add(x + dx, z, 1, 1, 76, 1.45, "#e2dfd5");
   }
 
-  // Full railway line + animated freight train!
-  const railStart = expanded ? EXP_MIN_Z + 5 : 113;
-  const railEnd = expanded ? EXP_MAX_Z - 5 : 607;
+  // Full railway line with covered tunnel portals & clipped freight train!
+  const railStart = expanded ? EXP_MIN_Z + 8 : 113;
+  const railEnd = expanded ? EXP_MAX_Z - 8 : 607;
   for (let z = railStart; z < railEnd; z += 5) add(615, z, 0, 12, 2, 0.9, "#736b64");
   for (const x of [612, 618]) add(x, centerZ, 0.85, 1, railEnd - railStart, 0.5, "#4d5254");
-  const trainGroup = new T.Group();
-  for (let j = 0; j < 7; j++) {
+  const carGeo = new T.BoxGeometry(8.8, 6.0, 16.5);
+  const trainCars = Array.from({ length: 7 }, (_, j) => {
     const car = new T.Mesh(
-      new T.BoxGeometry(8.8, 6.0, 16.5),
+      carGeo,
       new T.MeshStandardMaterial({ color: j === 0 ? "#c44b38" : containerColors[j % containerColors.length] }),
     );
-    car.position.set(0, 4.2, j * 18.5);
+    car.position.y = 4.2;
     car.castShadow = true;
-    trainGroup.add(car);
-  }
-  trainGroup.position.set(615, 0, 260);
-  group.add(trainGroup);
+    return car;
+  });
+  const railway = buildClippedRailway(group, 615, railStart, railEnd, trainCars, 16.5, 18.5, 54, {
+    stone: "#cfd4d3",
+    trim: "#eceee8",
+    roof: "#2e5f6e",
+    interior: "#20262a",
+  });
 
   const meshes = flushBatches(group, [box, tree, round, spire, detailBox], detailObjects);
   const tintTargets = meshes.filter((m) => m.batch === box);
@@ -542,8 +547,7 @@ function buildCoastal(_hero: boolean, expanded: boolean): ThemeBuildResult {
     animate(tMs) {
       const ts = tMs * 0.001;
       beamGroup.rotation.y = (tMs * 0.00085) % (Math.PI * 2);
-      const span = railEnd - railStart + 160;
-      trainGroup.position.z = railStart - 130 + ((ts * 54) % span);
+      railway.update(ts);
       for (const v of movingVessels) {
         const u = ((ts * v.speed + v.offset) % 1 + 1) % 1;
         const pos = v.curve.getPointAt(u);
