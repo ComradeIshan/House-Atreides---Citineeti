@@ -573,20 +573,20 @@ export function createIndoreScene(
 
   // === HIGH-CRAFT DETAILED ARCHITECTURAL LAYER ===
   // Add detailed 3D buildings with windows, awnings, and proper architectural features
-  // matching the themed city quality
+  // matching the themed city quality - NOW COVERING THE ENTIRE MAP!
   const craftGroup = new T.Group();
   const detailObjects: T.Object3D[] = [];
   const craftCtx = createIndoreCraftBuilder(42);
   const leafColors = ["#6a8544", "#758f52", "#92a658", "#597646"];
   
-  // Add detailed buildings for major landmarks and central areas
-  const centralAreas = city.areas.filter((a) => {
-    if (a.source === "water" || a.source === "platform") return false;
-    const p0 = a.rings[0][0];
-    return Math.hypot(p0[0], p0[1]) < 1800; // Central 1.8km radius
+  // Convert ALL buildings to detailed 3D architecture (not just central area)
+  const allBuildingAreas = city.areas.filter((a) => {
+    return a.source !== "water" && a.source !== "platform" && a.height > 2;
   });
 
-  for (const a of centralAreas) {
+  console.log(`Generating detailed 3D buildings for ${allBuildingAreas.length} structures...`);
+
+  for (const a of allBuildingAreas) {
     const p0 = a.rings[0][0];
     const wardId = wardForPoint(p0[0], p0[1]);
     const wDef = WARD_BY_ID[wardId];
@@ -605,14 +605,14 @@ export function createIndoreScene(
     const cx = (minX + maxX) / 2;
     const cz = (minZ + maxZ) / 2;
     
-    // Only add detailed buildings for reasonable sizes
-    if (w > 8 && w < 60 && d > 8 && d < 60 && a.height > 4) {
+    // Add detailed buildings for all reasonable sizes (expanded coverage)
+    if (w > 6 && w < 120 && d > 6 && d < 120 && a.height > 2) {
       drawIndoreBuilding(
         craftCtx,
         cx,
         cz,
-        w * 0.92,
-        d * 0.92,
+        w * 0.90,
+        d * 0.90,
         a.height,
         wDef.character,
         ["W1", "W2", "W3", "W4", "W5", "W6"].indexOf(wardId),
@@ -621,10 +621,15 @@ export function createIndoreScene(
     }
   }
   
-  // Add detailed street trees along major roads
-  const treeSpacing = 32;
+  console.log(`Generated ${allBuildingAreas.length} detailed 3D buildings`);
+  
+  // Add dense tree coverage along ALL roads for full map greenery
+  const treeSpacing = 28; // Slightly denser for better coverage
+  let craftTreeCount = 0;
+  
   for (const { path, t } of city.ways) {
-    if (t.highway && /^(primary|secondary|tertiary)/.test(t.highway)) {
+    // Include all highway types for comprehensive tree coverage
+    if (t.highway && /^(primary|secondary|tertiary|residential|unclassified)/.test(t.highway)) {
       for (let i = 0; i < path.length - 1; i++) {
         const [x1, z1] = path[i];
         const [x2, z2] = path[i + 1];
@@ -643,14 +648,16 @@ export function createIndoreScene(
           if (len > 0) {
             const nx = -dz / len;
             const nz = dx / len;
-            const offset = 12;
+            const offset = 10; // Slightly closer to road
             
             for (const side of [-1, 1]) {
               const ftx = tx + nx * offset * side;
               const ftz = tz + nz * offset * side;
               
-              if (Math.abs(ftx) < 2000 && Math.abs(ftz) < 1500) {
-                drawIndoreTree(craftCtx, ftx, ftz, leafColors, 0.85 + craftCtx.rand() * 0.3, 0.3);
+              // Expand tree coverage to full map bounds
+              if (Math.abs(ftx) < 2500 && Math.abs(ftz) < 2000) {
+                drawIndoreTree(craftCtx, ftx, ftz, leafColors, 0.8 + craftCtx.rand() * 0.35, 0.3);
+                craftTreeCount++;
               }
             }
           }
@@ -658,6 +665,8 @@ export function createIndoreScene(
       }
     }
   }
+  
+  console.log(`Added ${craftTreeCount} street trees across the full map`);
   
   const craftMeshes = flushIndoreCraftBatches(craftGroup, [
     craftCtx.box,
@@ -669,6 +678,7 @@ export function createIndoreScene(
   ], detailObjects);
   
   scene.add(craftGroup);
+  console.log(`Craft layer complete with ${craftMeshes.length} mesh groups`);
   // === END HIGH-CRAFT LAYER ===
 
   // Roads, sidewalks, bridge girders, rivers, railways
@@ -1323,56 +1333,58 @@ export function createIndoreScene(
 
   const vehicleGroups: Record<VehicleKind, VehicleMeshGroup> = {
     car: makeGroup(
-      new T.BoxGeometry(1.78, 0.72, 4.15),
-      new T.BoxGeometry(1.52, 0.56, 2.25),
+      new T.BoxGeometry(1.95, 0.88, 4.5), // Larger, more visible body
+      new T.BoxGeometry(1.68, 0.72, 2.6), // Taller cabin
       vGlassMat,
-      new T.BoxGeometry(1.42, 0.2, 0.14),
+      new T.BoxGeometry(1.6, 0.26, 0.18), // Bigger brake lights
     ),
     two_wheeler: makeGroup(
-      new T.BoxGeometry(0.54, 0.75, 1.95),
-      new T.BoxGeometry(0.52, 0.65, 0.62),
+      new T.BoxGeometry(0.68, 0.92, 2.25), // More visible motorcycle
+      new T.BoxGeometry(0.62, 0.78, 0.75),
       vWheelMat,
-      new T.BoxGeometry(0.28, 0.16, 0.12),
+      new T.BoxGeometry(0.42, 0.20, 0.14),
     ),
     auto: makeGroup(
-      new T.BoxGeometry(1.32, 0.85, 2.75),
-      new T.BoxGeometry(1.26, 0.72, 2.15),
+      new T.BoxGeometry(1.52, 1.05, 3.05), // Iconic auto-rickshaw size
+      new T.BoxGeometry(1.42, 0.88, 2.4),
       vYellowMat,
-      new T.BoxGeometry(0.95, 0.18, 0.12),
+      new T.BoxGeometry(1.15, 0.22, 0.14),
     ),
     delivery: makeGroup(
-      new T.BoxGeometry(1.88, 1.95, 4.75),
-      new T.BoxGeometry(1.74, 0.85, 1.15),
+      new T.BoxGeometry(2.15, 2.25, 5.25), // Visible delivery van
+      new T.BoxGeometry(1.92, 1.05, 1.35),
       vGlassMat,
-      new T.BoxGeometry(1.55, 0.22, 0.14),
+      new T.BoxGeometry(1.75, 0.26, 0.16),
     ),
     truck: makeGroup(
-      new T.BoxGeometry(2.3, 2.75, 5.4),
-      new T.BoxGeometry(2.15, 2.15, 1.9), // forward cab
+      new T.BoxGeometry(2.55, 3.15, 6.0), // Large truck cargo
+      new T.BoxGeometry(2.35, 2.45, 2.15), // Forward cab
       vCargoMat,
-      new T.BoxGeometry(1.9, 0.26, 0.16),
+      new T.BoxGeometry(2.15, 0.32, 0.18),
     ),
     bus: makeGroup(
-      new T.BoxGeometry(2.42, 2.75, 10.4),
-      new T.BoxGeometry(2.46, 0.88, 9.6),
+      new T.BoxGeometry(2.65, 3.15, 11.5), // Full-size bus
+      new T.BoxGeometry(2.68, 1.05, 10.8), // Large windows
       vGlassMat,
-      new T.BoxGeometry(2.05, 0.26, 0.16),
+      new T.BoxGeometry(2.35, 0.32, 0.18),
     ),
   };
 
-  // Instanced Pedestrians
-  const MAX_PEDS = 600;
+  // Instanced Pedestrians - more visible and detailed
+  const MAX_PEDS = 850; // Increased pedestrian count
   const pedBody = new T.InstancedMesh(
-    new T.CylinderGeometry(0.18, 0.22, 1.12, 6),
-    new T.MeshStandardMaterial({ color: 0xffffff, roughness: 0.88 }),
+    new T.CylinderGeometry(0.22, 0.26, 1.35, 7), // Slightly larger body
+    new T.MeshStandardMaterial({ color: 0xffffff, roughness: 0.86 }),
     MAX_PEDS,
   );
   const pedHead = new T.InstancedMesh(
-    new T.SphereGeometry(0.16, 6, 5),
-    new T.MeshStandardMaterial({ color: 0x6b4b38, roughness: 0.85 }),
+    new T.SphereGeometry(0.19, 7, 6), // Larger head
+    new T.MeshStandardMaterial({ color: 0x6e4d3c, roughness: 0.84 }),
     MAX_PEDS,
   );
   pedBody.count = pedHead.count = 0;
+  pedBody.castShadow = true; // Pedestrians cast shadows
+  pedHead.castShadow = true;
   pedBody.frustumCulled = pedHead.frustumCulled = false;
   scene.add(pedBody, pedHead);
 
@@ -1394,10 +1406,16 @@ export function createIndoreScene(
 
     infraGroup.visible = layers.infrastructure;
     allBuildingsGroup.visible = layers.buildings;
-    wallsGroup.visible = layers.buildings && cameraDist < 6200;
-    parapetsGroup.visible = layers.buildings && isClose;
-    propsGroup.visible = layers.infrastructure && cameraDist < 4200;
-    signalsGroup.visible = curSim.signalsEnabled && layers.infrastructure && cameraDist < 3200;
+    wallsGroup.visible = layers.buildings && cameraDist < 7500; // Increased visibility range
+    parapetsGroup.visible = layers.buildings && cameraDist < 4200; // Increased range
+    propsGroup.visible = layers.infrastructure && cameraDist < 5000; // Increased range
+    signalsGroup.visible = curSim.signalsEnabled && layers.infrastructure && cameraDist < 4200; // Increased range
+    
+    // Make craft layer detail objects visible at reasonable distances
+    craftGroup.visible = layers.buildings;
+    for (const obj of detailObjects) {
+      obj.visible = cameraDist < 5500; // Windows and details visible further out
+    }
 
     // Update Six-Ward ground overlays & Heatmap colors
     const showHeatmap = heatmapMode !== "off";
@@ -1572,8 +1590,8 @@ export function createIndoreScene(
       }
     }
 
-    // Pedestrians
-    if (layers.pedestrians && curSim.pedestriansEnabled && cameraDist < 2600) {
+    // Pedestrians - always visible when enabled, more prominent
+    if (layers.pedestrians && curSim.pedestriansEnabled && cameraDist < 3500) { // Increased range
       const pCount = Math.min(MAX_PEDS, curSim.pedestrians.length);
       pedBody.count = pedHead.count = pCount;
       for (let i = 0; i < pCount; i++) {
