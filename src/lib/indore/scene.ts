@@ -18,7 +18,17 @@ import {
   wardForPoint,
   type CityEconomyBundle,
   type HeatmapMode,
+  type IndoreWardDef,
 } from "./wards";
+import {
+  createRooftopDetails,
+  createBalconies,
+  createWindowGeometry,
+  createEntranceDetails,
+  createFloorSlabs,
+  getDetailLevelForDistance,
+  type BuildingDetailLevel,
+} from "./buildingDetails";
 
 export type MapVisualMode = "city" | "density" | "simulation";
 
@@ -468,9 +478,23 @@ export function createIndoreScene(
   const roofsGroup = new T.Group();
   const wallsGroup = new T.Group();
   const parapetsGroup = new T.Group();
+  
+  // NEW: Detailed building features with LOD
+  const buildingDetailsGroup = new T.Group();
+  const rooftopDetailsGroup = new T.Group();
+  const balconiesGroup = new T.Group();
+  const windowsGroup = new T.Group();
+  const entrancesGroup = new T.Group();
+  const floorSlabsGroup = new T.Group();
+  
+  buildingDetailsGroup.add(rooftopDetailsGroup, balconiesGroup, windowsGroup, entrancesGroup, floorSlabsGroup);
+  
   const tiles = new Map<string, Area[]>();
   const waterBatch = new TexturedBatch();
   const platformBatch = new TexturedBatch();
+
+  // Store building areas for detail generation
+  const buildingAreas: Array<{ area: Area; wardDef: IndoreWardDef }> = [];
 
   for (const a of city.areas) {
     if (a.source === "water" || a.source === "platform") {
@@ -506,6 +530,13 @@ export function createIndoreScene(
     let arr = tiles.get(key);
     if (!arr) tiles.set(key, (arr = []));
     arr.push(a);
+    
+    // Store building for detail generation
+    if (a.height > 0) {
+      const pt = a.rings[0][0];
+      const wardDef = WARD_BY_ID[wardForPoint(pt[0], pt[1])];
+      buildingAreas.push({ area: a, wardDef });
+    }
   }
 
   const infraGroup = new T.Group();
@@ -563,6 +594,54 @@ export function createIndoreScene(
   }
   allBuildingsGroup.add(roofsGroup, wallsGroup, parapetsGroup, chimneyGroup);
   scene.add(allBuildingsGroup);
+  
+  // NEW: Generate initial building details at medium level
+  // These will be dynamically shown/hidden based on camera distance
+  let currentDetailLevel: BuildingDetailLevel = "medium";
+  
+  function regenerateBuildingDetails(newDetailLevel: BuildingDetailLevel) {
+    if (newDetailLevel === currentDetailLevel) return;
+    currentDetailLevel = newDetailLevel;
+    
+    // Clear existing details
+    rooftopDetailsGroup.clear();
+    balconiesGroup.clear();
+    windowsGroup.clear();
+    entrancesGroup.clear();
+    floorSlabsGroup.clear();
+    
+    // Regenerate details at new level
+    for (const { area, wardDef } of buildingAreas) {
+      const rooftopDetails = createRooftopDetails(area, wardDef, newDetailLevel);
+      if (rooftopDetails.children.length > 0) {
+        rooftopDetailsGroup.add(rooftopDetails);
+      }
+      
+      const balconies = createBalconies(area, wardDef, newDetailLevel);
+      if (balconies.children.length > 0) {
+        balconiesGroup.add(balconies);
+      }
+      
+      const windows = createWindowGeometry(area, wardDef, newDetailLevel);
+      if (windows.children.length > 0) {
+        windowsGroup.add(windows);
+      }
+      
+      const entrance = createEntranceDetails(area, wardDef, newDetailLevel);
+      if (entrance.children.length > 0) {
+        entrancesGroup.add(entrance);
+      }
+      
+      const floorSlabs = createFloorSlabs(area, newDetailLevel);
+      if (floorSlabs.children.length > 0) {
+        floorSlabsGroup.add(floorSlabs);
+      }
+    }
+  }
+  
+  // Initial generation
+  regenerateBuildingDetails("overview");
+  scene.add(buildingDetailsGroup);
 
   // Roads, sidewalks, bridge girders, rivers, railways
   const asphaltMat = new T.MeshStandardMaterial({
@@ -1286,6 +1365,19 @@ export function createIndoreScene(
     const isUltraFar = cameraDist > 6000;
 
     infraGroup.visible = layers.infrastructure;
+    
+    // NEW: Dynamic LOD for building details
+    const newDetailLevel = getDetailLevelForDistance(cameraDist);
+    regenerateBuildingDetails(newDetailLevel);
+    
+    // Show/hide detail groups based on distance
+    buildingDetailsGroup.visible = layers.buildings;
+    rooftopDetailsGroup.visible = cameraDist < 2500;
+    balconiesGroup.visible = cameraDist < 1200;
+    windowsGroup.visible = cameraDist < 1500;
+    entrancesGroup.visible = cameraDist < 1000;
+    floorSlabsGroup.visible = cameraDist < 800;
+    
     allBuildingsGroup.visible = layers.buildings;
     wallsGroup.visible = layers.buildings && cameraDist < 6200;
     parapetsGroup.visible = layers.buildings && isClose;
