@@ -173,16 +173,16 @@ export default function MathRagExplorer() {
     [selectedTrigger],
   );
 
-  // Real {{factId}} anti-hallucination compiler check
+  // Real {{factId}} anti-hallucination compiler check (exact verified engine outputs)
   const sampleFacts: Record<string, string> = {
-    "scenario.y10GdpCr": "₹13,144.3 Cr",
+    "scenario.y10GdpCr": "₹13,141.1 Cr",
     "delta.gdpVsStatusQuoCr": "+₹4,665.0 Cr",
     "scenario.y10DebtCr": "₹20.0 Cr",
     "network.w3ToW2Min": "8.50 min",
     "network.w2ExitVc": "99% V/C",
     "scenario.y10YouthUr": "11.97%",
     "scenario.y10Hinfra": "85.6/100",
-    "scenario.y10Csi": "76.1/100",
+    "scenario.y10Csi": "79.2/100",
     "guardrail.opexObserved": "12.5%",
     "guardrail.preGadStatus": "READY_FOR_GAD",
     "city.popLakhs": "2.4 lakh",
@@ -194,8 +194,8 @@ export default function MathRagExplorer() {
     () => ({
       verdict: "APPROVE_OPTIMAL" as const,
       executiveSummary: injectBadDigit
-        ? "Under the optimal plan, local GDP climbs to ₹14,500 Cr (+62%) while debt settles at {{scenario.y10DebtCr}} and citizen sentiment hits {{scenario.y10Csi}}."
-        : "Under the optimal plan, local GDP reaches {{scenario.y10GdpCr}} ({{delta.gdpVsStatusQuoCr}} vs. baseline) while municipal debt settles at {{scenario.y10DebtCr}} and citizen sentiment moves to {{scenario.y10Csi}}.",
+        ? "Under the optimal plan, local GDP climbs to 15000 Cr while debt settles at {{scenario.y10DebtCr}} and citizen mood hits {{scenario.y10Csi}}."
+        : "Under the optimal plan, local GDP reaches {{scenario.y10GdpCr}} ({{delta.gdpVsStatusQuoCr}} vs. baseline) while municipal debt settles at {{scenario.y10DebtCr}} and citizen mood moves to {{scenario.y10Csi}}.",
       secondOrderBlindSpots: [
         "Direct W3–W2 travel time stabilizes at {{network.w3ToW2Min}} with W2→W1 exit arterial load contained at {{network.w2ExitVc}}.",
       ],
@@ -738,38 +738,64 @@ export default function MathRagExplorer() {
             )}
           </div>
 
-          {/* Interactive {{factId}} Anti-Hallucination Inspector */}
+          {/* How We Stop AI From Making Up Numbers */}
           <div className="cn-card">
-            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 10, marginBottom: 12 }}>
-              <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
-                <FileCode2 size={18} color="#1e4d3b" />
-                <strong style={{ fontSize: 15 }}>
-                  Interactive {"{{factId}}"} Anti-Hallucination Inspector
-                </strong>
+            <div style={{ marginBottom: 14 }}>
+              <span className="cn-badge sage" style={{ marginBottom: 8 }}>
+                CORE RULE: ZERO NUMBERS COME FROM AI
+              </span>
+              <div style={{ display: "flex", alignItems: "center", gap: 9, marginBottom: 6 }}>
+                <FileCode2 size={20} color="#1e4d3b" />
+                <h3 style={{ margin: 0, fontSize: 22, fontFamily: "var(--cn-serif)", color: "#183d30" }}>
+                  How We Stop AI From Making Up Numbers
+                </h3>
               </div>
-              <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
-                <button
-                  type="button"
-                  className={`cn-seg-btn${compilerView === "raw" ? " active" : ""}`}
-                  onClick={() => setCompilerView("raw")}
-                >
-                  1. Raw LLM Draft
-                </button>
-                <button
-                  type="button"
-                  className={`cn-seg-btn${compilerView === "compiled" ? " active" : ""}`}
-                  onClick={() => setCompilerView("compiled")}
-                >
-                  2. Server-Compiled Output
-                </button>
-                <button
-                  type="button"
-                  className={`cn-seg-btn danger${injectBadDigit ? " active" : ""}`}
-                  onClick={() => setInjectBadDigit((v) => !v)}
-                >
-                  {injectBadDigit ? "Hallucinated Digit: ON" : "Simulate Raw Digit"}
-                </button>
-              </div>
+              <p style={{ margin: 0, fontSize: 13.5, color: "#535f5a", lineHeight: 1.6, maxWidth: 780 }}>
+                Normal AI chatbots often guess or invent statistics. In CitiNeeti, the AI is strictly
+                forbidden from typing any digits—it writes blank labels instead, and our deterministic
+                math engine automatically fills in the exact verified numbers from your simulation.
+              </p>
+            </div>
+
+            <div className="cn-seg-row" style={{ marginBottom: 12 }}>
+              <button
+                type="button"
+                className={`cn-seg-btn${compilerView === "raw" && !injectBadDigit ? " active" : ""}`}
+                onClick={() => {
+                  setInjectBadDigit(false);
+                  setCompilerView("raw");
+                }}
+              >
+                Step 1: What the AI Writes (No Numbers Allowed)
+              </button>
+              <button
+                type="button"
+                className={`cn-seg-btn${compilerView === "compiled" && !injectBadDigit ? " active" : ""}`}
+                onClick={() => {
+                  setInjectBadDigit(false);
+                  setCompilerView("compiled");
+                }}
+              >
+                Step 2: Final Report (Math Engine Fills Values)
+              </button>
+              <button
+                type="button"
+                className={`cn-seg-btn danger${injectBadDigit ? " active" : ""}`}
+                onClick={() => {
+                  setInjectBadDigit(true);
+                  setCompilerView("compiled");
+                }}
+              >
+                Test Safety Lock: Try a Fake AI Number
+              </button>
+            </div>
+
+            <div style={{ fontSize: 12.5, color: injectBadDigit ? "#a02722" : "#1e4d3b", marginBottom: 8, fontWeight: 500 }}>
+              {injectBadDigit
+                ? "When an AI tries to sneak in an unverified number (like 15000 Cr), our safety filter catches it immediately and rejects the draft."
+                : compilerView === "raw"
+                  ? "Notice how the AI writes blank tags like {{scenario.y10GdpCr}} instead of guessing figures—our server blocks any reply containing raw digits."
+                  : "Our math engine replaces every blank tag with the exact 10-year calculation (₹13,141.1 Cr, ₹20.0 Cr, 79.2/100) before showing the memo to the user."}
             </div>
 
             <div
@@ -784,21 +810,23 @@ export default function MathRagExplorer() {
                 lineHeight: 1.6,
               }}
             >
-              {compilerView === "raw"
-                ? sampleDraft.executiveSummary
-                : compileResult.valid && compileResult.compiled
-                  ? compileResult.compiled.executiveSummary
-                  : "BLOCKED BY COMPILER — Raw LLM text never reaches the user!"}
+              {injectBadDigit
+                ? "BLOCKED — Fake AI draft rejected before reaching the user: \"" + sampleDraft.executiveSummary + "\""
+                : compilerView === "raw"
+                  ? sampleDraft.executiveSummary
+                  : compileResult.valid && compileResult.compiled
+                    ? compileResult.compiled.executiveSummary
+                    : "BLOCKED — Rejected automatically."}
             </div>
 
             <div style={{ marginTop: 12, display: "flex", alignItems: "center", gap: 8, fontSize: 12 }}>
               {compileResult.valid ? (
                 <span className="cn-badge good">
-                  <Sparkles size={12} /> Zod + RAW_DIGIT_REGEX Passed — 0 Hallucinated Digits
+                  <Sparkles size={12} /> Safety Check Passed — 0 AI-Invented Numbers (100% Math-Verified)
                 </span>
               ) : (
                 <span className="cn-badge bad">
-                  <ShieldAlert size={12} /> BLOCKED: {compileResult.errors[0]}
+                  <ShieldAlert size={12} /> Blocked Automatically — AI Tried to Type a Number Outside the Math Engine
                 </span>
               )}
             </div>
