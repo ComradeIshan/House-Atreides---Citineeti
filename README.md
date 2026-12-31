@@ -7,11 +7,11 @@
 </p>
 
 <p align="center">
-  <a href="https://citineeti.vercel.app/world"><strong>LAUNCH LIVE SIMULATOR ↗</strong></a>
+  <a href="https://citineeti.vercel.app"><strong>LIVE LINK ↗</strong></a>
   &nbsp;·&nbsp;
-  <a href="https://citineeti.vercel.app/indore"><strong>EXPLORE REAL INDORE TWIN ↗</strong></a>
+  <a href="https://github.com/ComradeIshan/House-Atreides---Citineeti/blob/ishan/indore-digital-twin/PPT_House_Atreides.pdf"><strong> PPT- House_Atreides ↗</strong></a>
   &nbsp;·&nbsp;
-  <a href="https://citineeti.vercel.app/overview"><strong>INTERACTIVE STORY ↗</strong></a>
+  <a href="https://youtube.com/"><strong>VIDEO LINK ↗</strong></a>
 </p>
 
 <p align="center">
