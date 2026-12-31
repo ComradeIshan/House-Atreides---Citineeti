@@ -2,30 +2,29 @@
 
 ## Overview
 
-This document describes the design of an interactive 3D infrastructure construction system for the CitiNeeti Indore digital twin. The system will transform the current bridge visualization (which connects two points with a simple line) into a comprehensive infrastructure planning tool that allows planners to design and visualize bridges, flyovers, roads, pipelines, and other urban infrastructure with realistic 3D geometry and functional traffic integration.
+This document describes the design of an interactive 3D infrastructure construction system for the CitiNeeti Indore digital twin. The system enables planners to design bridges, flyovers, roads, pipelines, and other infrastructure with realistic 3D geometry, intelligent placement suggestions, and functional traffic integration.
 
 ### Key Design Decisions
 
-1. **Procedural Generation Over Assets**: All infrastructure will be generated procedurally using Three.js primitives to minimize memory usage and maintain performance on systems with 8-16 GB RAM
-2. **Environment-Aware Placement**: Infrastructure will analyze surrounding terrain, buildings, roads, and water bodies to generate contextually appropriate geometry
-3. **Functional Traffic Integration**: Infrastructure will integrate with the existing traffic simulation, with vehicles following the actual 3D geometry of bridges and elevated roads
-4. **Modular Construction System**: A unified construction workflow will support multiple infrastructure types with type-specific parameters and validation
-5. **Preservation of Existing Architecture**: The system will build on top of the existing map renderer (`createMap`), network graph, and simulation without replacing core functionality
+1. **Procedural Generation**: All infrastructure generated using Three.js primitives to minimize memory usage
+2. **Intelligent Suggestions**: Rule-based engine identifies congestion points and suggests optimal infrastructure placement
+3. **Functional Traffic Integration**: Vehicles dynamically reroute through new infrastructure with proper 3D elevation tracking
+4. **Optimized Building Density**: Selected ward has reduced building density with increased road setback for construction clearance
+5. **Enhanced UI**: Redesigned right panel with metric cards, visual hierarchy, and collapsible sections
+6. **Preservation**: Builds on existing map renderer, network graph, and simulation without replacing core functionality
 
 ## Glossary
 
 - **Infrastructure**: Physical structures such as bridges, flyovers, roads, pipelines, drainage, and pedestrian footbridges
-- **Procedural Geometry**: 3D mesh generated algorithmically at runtime rather than loaded from external model files
-- **Network Graph**: The road connectivity structure maintained in `src/lib/indore/network.ts`
-- **Snap Point**: A validated connection point on the existing road network
-- **Construction Mode**: An interaction state where the user is actively placing new infrastructure
+- **Procedural Geometry**: 3D mesh generated algorithmically at runtime
+- **Network Graph**: Road connectivity structure in `src/lib/indore/network.ts`
+- **Snap Point**: Validated connection point on the existing road network
 - **Preview Mode**: Visual feedback showing proposed infrastructure before confirmation
-- **Validation**: Checking whether proposed infrastructure placement is geometrically and functionally feasible
-- **Underground Mode**: A visualization mode that makes the ground transparent to show underground infrastructure
-- **Spline**: A smooth curve defined by control points, used for road alignment
-- **Deck**: The road surface of a bridge or flyover
-- **Pier**: A support column for elevated infrastructure
-- **Guardrail**: Safety barriers along bridge edges
+- **Suggestion Engine**: Rule-based system that identifies congestion points and recommends infrastructure
+- **Spline**: Smooth curve defined by control points for road alignment
+- **Deck**: Road surface of a bridge or flyover
+- **Pier**: Support column for elevated infrastructure
+- **Metric Card**: Visual UI component displaying a single traffic or infrastructure metric
 
 ## Architecture
 
@@ -34,25 +33,27 @@ This document describes the design of an interactive 3D infrastructure construct
 ```mermaid
 graph TB
     UI[Infrastructure UI Panel] --> CM[Construction Manager]
+    UI --> SE[Suggestion Engine]
+    
     CM --> VL[Validation Layer]
     CM --> PG[Procedural Geometry Generator]
     
-    VL --> NG[Network Graph]
+    SE --> NA[Network Analyzer]
+    SE --> VH[Visual Highlighter]
+    
+    NA --> NG[Network Graph]
+    NA --> TM[Traffic Metrics]
+    
+    VL --> NG
     VL --> TG[Terrain & Geometry Analysis]
     
     PG --> BR[Bridge Builder]
     PG --> FL[Flyover Builder]
-    PG --> RD[Road Builder]
-    PG --> PL[Pipeline Builder]
     PG --> DR[Drainage Builder]
-    PG --> PF[Footbridge Builder]
     
     BR --> R3[Renderer Integration]
     FL --> R3
-    RD --> R3
-    PL --> R3
     DR --> R3
-    PF --> R3
     
     R3 --> SC[Scene Manager]
     R3 --> TS[Traffic Simulation]
@@ -140,6 +141,26 @@ class ConstructionManager {
 - Coordinate validation, geometry generation, and scene updates
 - Handle user interactions (clicks, config changes)
 - Manage preview geometry lifecycle
+
+### SuggestionEngine Module
+
+Analyzes the network to recommend infrastructure placement.
+
+**Public Interface:**
+```typescript
+function analyzeCongestion(graph: Graph, traffic: TrafficResult): CongestionPoint[];
+function findGaps(graph: Graph, areas: Area[]): ConnectivityGap[];
+function suggestBridges(graph: Graph, city: City, water: Area[]): BridgeSuggestion[];
+function suggestFlyovers(graph: Graph, intersections: Intersection[]): FlyoverSuggestion[];
+function highlightSuggestion(scene: THREE.Scene, suggestion: Suggestion): THREE.Group;
+```
+
+**Responsibilities:**
+- Identify edges with high V/C ratio as congestion points
+- Find disconnected subgraphs or long detours as connectivity gaps
+- Suggest bridges at water crossings with high detour cost
+- Suggest flyovers at congested intersections
+- Generate visual highlights for suggested locations
 
 ### ValidationLayer Module
 
@@ -265,39 +286,102 @@ export type InfrastructureConstructionType =
 // Construction state
 export interface ConstructionState {
   mode: InfrastructureConstructionType | null;
-  phase: "idle" | "selecting_start" | "selecting_end" | "configuring" | "previewing";
-  startPoint: number | null; // Network graph vertex ID
-  endPoint: number | null;   // Network graph vertex ID
-  intermediatePoints: number[]; // For multi-segment construction
+  phase: "idle" | "selecting_start" | "selecting_end" | "previewing";
+  startPoint: number | null;
+  endPoint: number | null;
   config: InfrastructureConfig;
   preview: ProposedInfrastructure | null;
   validation: ValidationResult | null;
+  suggestions: Suggestion[];
+  showingSuggestions: boolean;
 }
 
-// Infrastructure configuration parameters
+// Infrastructure suggestions
+export interface Suggestion {
+  id: string;
+  type: InfrastructureConstructionType;
+  startVertex: number;
+  endVertex: number;
+  reason: string; // Brief explanation of benefit
+  priority: "high" | "medium" | "low";
+  estimatedImprovement: string; // e.g., "Reduces avg. travel time by 3.2 min"
+}
+
+export interface CongestionPoint {
+  edgeIndex: number;
+  vcRatio: number; // Volume/Capacity ratio
+  avgDelay: number; // Minutes
+}
+
+export interface ConnectivityGap {
+  area1: number; // Ward or area ID
+  area2: number; // Ward or area ID
+  detourLength: number; // Extra distance in meters
+  directDistance: number; // Straight-line distance
+}
+
+export interface BridgeSuggestion extends Suggestion {
+  crossesWater: boolean;
+  shortcutLength: number; // Meters saved
+}
+
+// Infrastructure configuration
 export interface InfrastructureConfig {
-  lanes: number;              // 1-6 lanes
-  width: number;              // Calculated from lanes
-  elevation: number;          // Clearance height in meters (for bridges/flyovers)
-  curveRadius: number;        // Minimum curve radius in meters
+  lanes: number;
+  width: number;
+  elevation: number;
+  curveRadius: number;
   material: "concrete" | "asphalt" | "steel";
   includeGuardrails: boolean;
-  includePedestrian: boolean; // Pedestrian lane on bridge
 }
 
-// Proposed infrastructure before confirmation
+// Proposed infrastructure
 export interface ProposedInfrastructure {
   id: string;
   type: InfrastructureConstructionType;
   geometry: InfrastructureGeometry;
   config: InfrastructureConfig;
-  cost: number; // Estimated construction cost
-  length: number; // Actual curved length in meters
+  cost: number;
+  length: number;
 }
 
 // Generated 3D geometry
 export interface InfrastructureGeometry {
-  centerline: THREE.Vector3[];     // Spline control points
+  centerline: THREE.Vector3[];
+  deck: THREE.Mesh | null;
+  piers: THREE.Mesh[];
+  guardrails: THREE.Mesh[];
+  ramps: THREE.Mesh[];
+  bounds: THREE.Box3;
+}
+
+// Validation result
+export interface ValidationResult {
+  valid: boolean;
+  errors: ValidationError[];
+}
+
+export interface ValidationError {
+  code: string;
+  message: string;
+}
+
+// Right panel metric card
+export interface MetricCard {
+  label: string;
+  value: string;
+  unit?: string;
+  color?: string;
+  trend?: "up" | "down" | "neutral";
+  collapsible?: boolean;
+  details?: MetricDetail[];
+}
+
+export interface MetricDetail {
+  label: string;
+  value: string;
+}
+```
   deck: THREE.Mesh | null;         // Road surface
   piers: THREE.Mesh[];             // Support columns
   guardrails: THREE.Mesh[];        // Safety barriers

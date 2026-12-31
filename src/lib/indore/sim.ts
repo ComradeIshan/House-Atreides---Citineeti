@@ -884,13 +884,15 @@ export class IndoreSimulation {
     const outs = this.outEdges[eg.to];
     if (!outs.length) return -1;
 
-    // Prefer keeping buses on major roads & avoiding immediate U-turns
+    // Prefer keeping buses on major roads, avoiding immediate U-turns, and
+    // dynamically routing approaching vehicles onto newly constructed bridges/flyovers/roads.
     const candidates: { ei: number; w: number }[] = [];
     for (const ei of outs) {
       const next = this.edgeGeoms[ei];
       if (!this.coreSet.has(next.to)) continue;
       const isUTurn = next.to === eg.from;
       if (isUTurn && outs.length > 1) continue;
+      const isBuiltLink = Boolean(this.graph.edges[ei].alignment);
       const turn = angleDiff(eg.angle, next.angle);
       let w = 1.0;
       if (turn < 0.45) w *= 4.0; // prefer continuing straight
@@ -901,6 +903,10 @@ export class IndoreSimulation {
       else if (v.kind === "bus") w *= 0.25;
       if (next.rank === 3) w *= 1.5;
       if (next.length < 8) w *= 0.4;
+      if (isBuiltLink) {
+        const sameBridge = eg.wayId === next.wayId;
+        w *= sameBridge ? 6.0 : 3.2;
+      }
       candidates.push({ ei, w });
     }
     if (!candidates.length) {

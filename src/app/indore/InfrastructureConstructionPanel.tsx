@@ -1,4 +1,4 @@
-﻿import { memo, useState } from "react";
+import { memo, useState } from "react";
 import {
   Waypoints,
   Layers,
@@ -8,14 +8,18 @@ import {
   Footprints,
   MoveHorizontal,
   Trash2,
+  Sparkles,
+  X,
 } from "lucide-react";
 import {
   elevated,
   utility,
   type ConstructionState,
   type InfrastructureConfig,
+  type Suggestion,
 } from "../../lib/indore/constructionTypes";
 import type { ConstructionManager } from "../../lib/indore/constructionManager";
+import type { Result } from "../../lib/indore/traffic";
 import s from "./indore.module.css";
 
 const tools = [
@@ -28,18 +32,37 @@ const tools = [
   ["road_widening", "Widen road", MoveHorizontal],
 ] as const;
 
+const PRIORITY_BADGE: Record<Suggestion["priority"], { bg: string; fg: string }> = {
+  high: { bg: "#fae0de", fg: "#a12720" },
+  medium: { bg: "#fcf4d6", fg: "#8a6400" },
+  low: { bg: "#e1f5e8", fg: "#186a3b" },
+};
+
 export default memo(function InfrastructureConstructionPanel({
   manager,
   plan,
+  traffic,
   onShow,
   onFocus,
+  onFocusSuggestion,
 }: {
   manager: ConstructionManager;
   plan: ConstructionState;
+  traffic?: Result;
   onShow: () => void;
   onFocus: () => void;
+  onFocusSuggestion?: (s: Suggestion) => void;
 }) {
-  const { mode, phase, config, preview, validation, built } = plan;
+  const {
+    mode,
+    phase,
+    config,
+    preview,
+    validation,
+    built,
+    suggestions,
+    showingSuggestions,
+  } = plan;
   const [searching, setSearching] = useState(false);
   const [rate, setRate] = useState("");
   function range(
@@ -68,21 +91,84 @@ export default memo(function InfrastructureConstructionPanel({
   return (
     <>
       {!mode ? (
-        <div className={s.buildTools}>
-          {tools.map(([id, name, Icon]) => (
+        <>
+          <div className={s.buildTools}>
+            {tools.map(([id, name, Icon]) => (
+              <button
+                key={id}
+                onClick={() => {
+                  onShow();
+                  setRate("");
+                  manager.startConstruction(id);
+                }}
+              >
+                <Icon size={15} />
+                {id === "road_widening" ? name : "Draw " + name}
+              </button>
+            ))}
+          </div>
+          <div className={s.suggestBar}>
             <button
-              key={id}
+              type="button"
+              className={s.suggestBtn}
+              disabled={!traffic}
               onClick={() => {
+                if (!traffic) return;
                 onShow();
-                setRate("");
-                manager.startConstruction(id);
+                manager.generateSuggestions(traffic);
               }}
             >
-              <Icon size={15} />
-              {id === "road_widening" ? name : "Draw " + name}
+              <Sparkles size={15} />
+              Suggest
             </button>
-          ))}
-        </div>
+            {suggestions.length > 0 && (
+              <button
+                type="button"
+                className={s.miniBtn}
+                onClick={() => manager.clearSuggestions()}
+                aria-label="Clear suggestions"
+              >
+                <X size={13} /> Clear
+              </button>
+            )}
+          </div>
+          {showingSuggestions && suggestions.length > 0 && (
+            <div className={s.suggestionList} aria-label="Infrastructure suggestions">
+              {suggestions.map((item) => {
+                const label =
+                  tools.find(([id]) => id === item.type)?.[1] ?? item.type;
+                const badge = PRIORITY_BADGE[item.priority];
+                return (
+                  <button
+                    key={item.id}
+                    type="button"
+                    className={s.suggestionCard}
+                    onClick={() => {
+                      onShow();
+                      onFocusSuggestion?.(item);
+                      manager.applySuggestion(item);
+                      onFocus();
+                    }}
+                  >
+                    <div className={s.suggestionHead}>
+                      <strong>{label}</strong>
+                      <span
+                        className={s.priorityPill}
+                        style={{ background: badge.bg, color: badge.fg }}
+                      >
+                        {item.priority}
+                      </span>
+                    </div>
+                    <span className={s.suggestionReason}>{item.reason}</span>
+                    <span className={s.suggestionImpact}>
+                      {item.estimatedImprovement}
+                    </span>
+                  </button>
+                );
+              })}
+            </div>
+          )}
+        </>
       ) : (
         <>
           <h2>{tools.find(([id]) => id === mode)?.[1]}</h2>

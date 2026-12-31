@@ -10,6 +10,8 @@ import {
 } from "./constructionTypes";
 import { validatePlacement, calculateSplineLength } from "./validation";
 import { generateBridgeGeometry, disposeGeometry } from "./geometryGenerator";
+import { SuggestionEngine } from "./suggestionEngine";
+import type { Result } from "./traffic";
 
 export class ConstructionManager {
   private state: ConstructionState = {
@@ -22,6 +24,8 @@ export class ConstructionManager {
     preview: null,
     built: [],
     underground: false,
+    suggestions: [],
+    showingSuggestions: false,
   };
   private sequence = 0;
   private materials = new Map<string, MeshStandardMaterial>();
@@ -281,6 +285,34 @@ export class ConstructionManager {
   }
   toggleUnderground() {
     this.set({ underground: !this.state.underground });
+  }
+  generateSuggestions(traffic: Result) {
+    const engine = new SuggestionEngine(this.graph, this.city);
+    const suggestions = engine.suggest(traffic);
+    this.set({ suggestions, showingSuggestions: suggestions.length > 0 });
+    return suggestions;
+  }
+  toggleSuggestions() {
+    this.set({ showingSuggestions: !this.state.showingSuggestions });
+  }
+  clearSuggestions() {
+    this.set({ suggestions: [], showingSuggestions: false });
+  }
+  applySuggestion(suggestion: import("./constructionTypes").Suggestion) {
+    this.cancelConstruction();
+    const config = defaults(suggestion.type);
+    if (suggestion.widenedLanes) {
+      config.lanes = suggestion.widenedLanes;
+      config.width = config.lanes * 3.5;
+    }
+    this.set({
+      mode: suggestion.type,
+      phase: "selecting_end",
+      startPoint: suggestion.startVertex,
+      config,
+      validation: null,
+    });
+    this.review(suggestion.endVertex, config);
   }
   dispose() {
     this.cancelConstruction();

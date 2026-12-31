@@ -1,11 +1,13 @@
 "use client";
-import { useSyncExternalStore, useState, useEffect, useMemo, useRef, useCallback } from "react";
+import { memo, useSyncExternalStore, useState, useEffect, useMemo, useRef, useCallback } from "react";
 import { ArrowLeft, MapPin } from "lucide-react";
 import type { WardId } from "@/lib/engine/types";
 import type { City } from "@/lib/indore/geo";
 import { network, type Graph } from "@/lib/indore/network";
 import { ConstructionManager } from "@/lib/indore/constructionManager";
 import { integrateIntoNetwork } from "@/lib/indore/trafficIntegration";
+import type { Suggestion } from "@/lib/indore/constructionTypes";
+import MetricCard from "@/components/MetricCard";
 import InfrastructureConstructionPanel from "./InfrastructureConstructionPanel";
 import { terminals } from "@/lib/indore/scenario";
 import { assign, type Result } from "@/lib/indore/traffic";
@@ -92,6 +94,10 @@ function Study({ city }: { city: City }) {
       map.current?.focusStructure(item.geometry.bounds);
     }
   }, [manager]);
+  const focusSuggestion = useCallback((sug: Suggestion) => {
+    setCinematic(false);
+    map.current?.focusSuggestion(sug);
+  }, []);
   const showWorks = useCallback(() => setLayer("Streets"), []);
   const [labels, setLabels] = useState(true);
 
@@ -463,48 +469,77 @@ function Study({ city }: { city: City }) {
               Illustrative traffic only. No measured demand, engineering
               assessment or clearances.
             </p>
-            <InfrastructureConstructionPanel manager={manager} plan={plan}
-              onFocus={focusPreview} onShow={showWorks} />
-            <h2>Traffic assumptions</h2>
-            <form
-              key={JSON.stringify(settings)}
-              onSubmit={(e) => {
-                e.preventDefault();
-                const f = new FormData(e.currentTarget);
-                setSettings({
-                  capacity: Number(f.get("capacity")),
-                  speed: Number(f.get("speed")),
-                  demand: Number(f.get("demand")),
-                });
-              }}
-            >
-              {(
-                [
-                  ["demand", "Total trips/h", 100000],
-                  ["speed", "Speed (km/h)", 150],
-                  ["capacity", "Trips/h per lane", 5000],
-                ] as const
-              ).map(([k, label, max]) => (
-                <label key={k}>
-                  {label}
-                  <input
-                    name={k}
-                    type="number"
-                    required
-                    min={1}
-                    max={max}
-                    defaultValue={settings[k]}
-                  />
-                </label>
-              ))}
-              <button>Apply assumptions</button>
-            </form>
+            <InfrastructureConstructionPanel
+              manager={manager}
+              plan={plan}
+              traffic={base}
+              onFocus={focusPreview}
+              onFocusSuggestion={focusSuggestion}
+              onShow={showWorks}
+            />
+            <details className={s.collapsibleSection}>
+              <summary>Traffic assumptions</summary>
+              <div className={s.collapsibleBody}>
+                <form
+                  key={JSON.stringify(settings)}
+                  onSubmit={(e) => {
+                    e.preventDefault();
+                    const f = new FormData(e.currentTarget);
+                    setSettings({
+                      capacity: Number(f.get("capacity")),
+                      speed: Number(f.get("speed")),
+                      demand: Number(f.get("demand")),
+                    });
+                  }}
+                >
+                  {(
+                    [
+                      ["demand", "Total trips/h", 100000],
+                      ["speed", "Speed (km/h)", 150],
+                      ["capacity", "Trips/h per lane", 5000],
+                    ] as const
+                  ).map(([k, label, max]) => (
+                    <label key={k}>
+                      {label}
+                      <input
+                        name={k}
+                        type="number"
+                        required
+                        min={1}
+                        max={max}
+                        defaultValue={settings[k]}
+                      />
+                    </label>
+                  ))}
+                  <button>Apply assumptions</button>
+                </form>
+              </div>
+            </details>
             <Comparison g={g} alt={alt} base={base} result={result} />
-            {result && alt && plan.built.map((item, i) => {
-              if (item.type !== "bridge") return null;
-              const trips = alt.edges.reduce((n, e, j) => e.way.id === item.id && e.segment === 0 ? n + result.flow[j] : n, 0);
-              return <p key={item.id}>Bridge {i + 1} · <b>{Math.round(trips)} trips/h</b> ({(100 * trips / demand).toFixed(1)}% of demand)</p>;
-            })}
+            {result && alt && (
+              <div className={s.metricStack}>
+                {plan.built.map((item, i) => {
+                  if (item.type !== "bridge") return null;
+                  const trips = alt.edges.reduce(
+                    (n, e, j) =>
+                      e.way.id === item.id && e.segment === 0
+                        ? n + result.flow[j]
+                        : n,
+                    0,
+                  );
+                  return (
+                    <MetricCard
+                      key={item.id}
+                      label={`Bridge ${i + 1} flow`}
+                      value={Math.round(trips).toLocaleString("en-IN")}
+                      unit="trips/h"
+                      color="#5842bd"
+                      subtitle={`${((100 * trips) / demand).toFixed(1)}% of total demand`}
+                    />
+                  );
+                })}
+              </div>
+            )}
           </>
         )}
         <details>
@@ -535,7 +570,7 @@ function Study({ city }: { city: City }) {
   );
 }
 
-function Comparison({
+const Comparison = memo(function Comparison({
   g,
   alt,
   base,
@@ -546,8 +581,10 @@ function Comparison({
   base: Result;
   result: Result | null;
 }) {
-  const name = (graph: Graph, i: number) =>
-    graph.edges[i].way.t.name || graph.edges[i].way.id;
+  const name = useCallback(
+    (graph: Graph, i: number) => graph.edges[i].way.t.name || graph.edges[i].way.id,
+    [],
+  );
   const changes = useMemo(() => {
     if (!result) return [];
     let up = 0,
@@ -561,62 +598,152 @@ function Comparison({
       .filter((i, j) => (j ? delta(i) < -0.01 : delta(i) > 0.01))
       .map((i) => ({ i, d: delta(i) }));
   }, [g, result, base]);
+
+  const timeDelta = result ? result.minutes - base.minutes : 0;
+  const overDelta = result ? result.over - base.over : 0;
+  const vcBase = base.vc[base.peak];
+  const vcProp = result ? result.vc[result.peak] : null;
+  const vcDelta = vcProp !== null ? vcProp - vcBase : 0;
+
   return (
-    <>
-      <table>
-        <thead>
-          <tr>
-            <th>Simulated</th>
-            <th>Baseline</th>
-            <th>Proposal</th>
-          </tr>
-        </thead>
-        <tbody>
-          {(["Mean time (min)", "Overload (km)", "Peak V/C"] as const).map(
-            (n, i) => {
-              const val = (r: Result) =>
-                [r.minutes, r.over, r.vc[r.peak]][i].toFixed(2);
-              return (
-                <tr key={n}>
-                  <td>{n}</td>
-                  <td>{val(base)}</td>
-                  <td>{result ? val(result) : "—"}</td>
-                </tr>
-              );
-            },
-          )}
-        </tbody>
-      </table>
-      <h2>Highest V/C</h2>
-      <p>
-        Baseline · {name(g, base.peak)}
-        {result && alt && (
-          <>
-            <br />
-            Proposal · {name(alt, result.peak)}
-          </>
-        )}
-      </p>
-      {result && (
-        <>
-          <h2>Largest link changes</h2>
-          {changes.length ? (
-            changes.map(({ i, d }) => (
-              <p key={i}>
-                <b style={{ color: d > 0 ? "#b64427" : "#147765" }}>
-                  {d > 0 ? "+" : ""}
-                  {Math.round(d)} trips/h
-                </b>{" "}
-                · {name(g, i)}
+    <div className={s.panelSection}>
+      <div className={s.sectionTitle}>
+        <h2>Network performance</h2>
+      </div>
+      <div className={s.metricGrid}>
+        <MetricCard
+          label="Mean time"
+          value={(result ? result.minutes : base.minutes).toFixed(2)}
+          unit="min"
+          color="#168474"
+          trend={
+            !result
+              ? undefined
+              : timeDelta < -0.01
+                ? "down"
+                : timeDelta > 0.01
+                  ? "up"
+                  : "neutral"
+          }
+          subtitle={
+            result
+              ? `Base ${base.minutes.toFixed(2)} min (${timeDelta >= 0 ? "+" : ""}${timeDelta.toFixed(2)})`
+              : "Baseline scenario"
+          }
+        />
+        <MetricCard
+          label="Overload"
+          value={(result ? result.over : base.over).toFixed(2)}
+          unit="km"
+          color="#d97b0d"
+          trend={
+            !result
+              ? undefined
+              : overDelta < -0.01
+                ? "down"
+                : overDelta > 0.01
+                  ? "up"
+                  : "neutral"
+          }
+          subtitle={
+            result
+              ? `Base ${base.over.toFixed(2)} km (${overDelta >= 0 ? "+" : ""}${overDelta.toFixed(2)})`
+              : "V/C ≥ 1.0 links"
+          }
+        />
+      </div>
+      <div className={s.metricStack}>
+        <MetricCard
+          label="Peak V/C"
+          value={(vcProp !== null ? vcProp : vcBase).toFixed(2)}
+          color={
+            (vcProp !== null ? vcProp : vcBase) >= 1
+              ? "#c43e32"
+              : (vcProp !== null ? vcProp : vcBase) >= 0.7
+                ? "#d97b0d"
+                : "#168474"
+          }
+          trend={
+            !result
+              ? undefined
+              : vcDelta < -0.01
+                ? "down"
+                : vcDelta > 0.01
+                  ? "up"
+                  : "neutral"
+          }
+          collapsible
+          defaultExpanded={Boolean(result)}
+          details={[
+            { label: "Baseline peak link", value: name(g, base.peak) },
+            ...(result && alt
+              ? [{ label: "Proposal peak link", value: name(alt, result.peak) }]
+              : []),
+          ]}
+        />
+      </div>
+
+      <details className={s.collapsibleSection} open={Boolean(result)}>
+        <summary>Detailed comparison</summary>
+        <div className={s.collapsibleBody}>
+          <table>
+            <thead>
+              <tr>
+                <th>Simulated</th>
+                <th>Baseline</th>
+                <th>Proposal</th>
+              </tr>
+            </thead>
+            <tbody>
+              {(["Mean time (min)", "Overload (km)", "Peak V/C"] as const).map(
+                (n, i) => {
+                  const val = (r: Result) =>
+                    [r.minutes, r.over, r.vc[r.peak]][i].toFixed(2);
+                  return (
+                    <tr key={n}>
+                      <td>{n}</td>
+                      <td>{val(base)}</td>
+                      <td>{result ? val(result) : "—"}</td>
+                    </tr>
+                  );
+                },
+              )}
+            </tbody>
+          </table>
+          <h2>Highest V/C</h2>
+          <p>
+            Baseline · {name(g, base.peak)}
+            {result && alt && (
+              <>
                 <br />
-                V/C {base.vc[i].toFixed(2)} → {result.vc[i].toFixed(2)}
-              </p>
-            ))
-          ) : (
-            <p>No redistribution on existing roads.</p>
+                Proposal · {name(alt, result.peak)}
+              </>
+            )}
+          </p>
+          {result && (
+            <>
+              <h2>Largest link changes</h2>
+              {changes.length ? (
+                <div className={s.deltaList}>
+                  {changes.map(({ i, d }) => (
+                    <div key={i} className={s.deltaItem}>
+                      <b style={{ color: d > 0 ? "#b64427" : "#147765" }}>
+                        {d > 0 ? "+" : ""}
+                        {Math.round(d)} trips/h
+                      </b>{" "}
+                      · {name(g, i)}
+                      <br />
+                      V/C {base.vc[i].toFixed(2)} → {result.vc[i].toFixed(2)}
+                    </div>
+                  ))}
+                </div>
+              ) : (
+                <p>No redistribution on existing roads.</p>
+              )}
+            </>
           )}
-        </>
-      )}
-    </>
+        </div>
+      </details>
+    </div>
   );
-}
+});
