@@ -164,10 +164,10 @@ export default function HowItWorksWalkthrough() {
   );
 
   const sampleFacts: Record<string, string> = {
-    "scenario.y10GdpCr": "₹13,144.3 Cr",
+    "scenario.y10GdpCr": "₹13,141.1 Cr",
     "delta.gdpVsStatusQuoCr": "+₹4,665.0 Cr",
     "scenario.y10DebtCr": "₹20.0 Cr",
-    "scenario.y10Csi": "76.1/100",
+    "scenario.y10Csi": "79.2/100",
     "network.w3ToW2Min": "8.50 min",
     "network.w2ExitVc": "99% V/C",
     "scenario.y10YouthUr": "11.97%",
@@ -183,8 +183,8 @@ export default function HowItWorksWalkthrough() {
     () => ({
       verdict: "APPROVE_OPTIMAL" as const,
       executiveSummary: injectBadDigit
-        ? "Under this plan GDP jumps to ₹15,900 Cr (+75%) with debt at {{scenario.y10DebtCr}} and CSI at {{scenario.y10Csi}}."
-        : "Year-10 GDP reaches {{scenario.y10GdpCr}} ({{delta.gdpVsStatusQuoCr}} vs. baseline) with debt at {{scenario.y10DebtCr}} and CSI at {{scenario.y10Csi}}.",
+        ? "Under this plan GDP jumps to 15000 Cr with debt at {{scenario.y10DebtCr}} and mood at {{scenario.y10Csi}}."
+        : "Year-10 GDP reaches {{scenario.y10GdpCr}} ({{delta.gdpVsStatusQuoCr}} vs. baseline) with debt at {{scenario.y10DebtCr}} and mood at {{scenario.y10Csi}}.",
       secondOrderBlindSpots: [
         "W3–W2 crossing takes {{network.w3ToW2Min}} while W2→W1 exit arterial holds at {{network.w2ExitVc}}.",
       ],
@@ -740,34 +740,69 @@ export default function HowItWorksWalkthrough() {
               )}
             </div>
 
-            {/* Col 3: Token Compiler */}
-            <div className="cn-card" style={{ display: "flex", flexDirection: "column", gap: 10 }}>
-              <div style={{ fontWeight: 700, color: "#1e4d3b", display: "flex", alignItems: "center", gap: 6 }}>
-                <ShieldCheck size={16} /> 3. Anti-Hallucination Gate
+            {/* Col 3: How We Stop AI From Making Up Numbers */}
+            <div className="cn-card" style={{ display: "flex", flexDirection: "column", gap: 9 }}>
+              <span className="cn-badge sage" style={{ width: "fit-content", fontSize: 9.5 }}>
+                CORE RULE: ZERO NUMBERS COME FROM AI
+              </span>
+              <div style={{ fontWeight: 700, color: "#1e4d3b", display: "flex", alignItems: "center", gap: 6, fontSize: 14 }}>
+                <ShieldCheck size={16} /> 3. How We Stop AI From Making Up Numbers
               </div>
-              <div className="cn-seg-row">
-                <button type="button" className={`cn-seg-btn${compilerView === "raw" ? " active" : ""}`} style={{ fontSize: 11 }} onClick={() => setCompilerView("raw")}>
-                  Step 1: Raw AI Draft
+              <div style={{ display: "flex", flexDirection: "column", gap: 5 }}>
+                <button
+                  type="button"
+                  className={`cn-seg-btn${compilerView === "raw" && !injectBadDigit ? " active" : ""}`}
+                  style={{ fontSize: 10.5, textAlign: "left" }}
+                  onClick={() => {
+                    setInjectBadDigit(false);
+                    setCompilerView("raw");
+                  }}
+                >
+                  Step 1: What the AI Writes (No Numbers Allowed)
                 </button>
-                <button type="button" className={`cn-seg-btn${compilerView === "compiled" ? " active" : ""}`} style={{ fontSize: 11 }} onClick={() => setCompilerView("compiled")}>
-                  Step 2: Verified Output
+                <button
+                  type="button"
+                  className={`cn-seg-btn${compilerView === "compiled" && !injectBadDigit ? " active" : ""}`}
+                  style={{ fontSize: 10.5, textAlign: "left" }}
+                  onClick={() => {
+                    setInjectBadDigit(false);
+                    setCompilerView("compiled");
+                  }}
+                >
+                  Step 2: Final Report (Math Engine Fills Values)
+                </button>
+                <button
+                  type="button"
+                  className={`cn-seg-btn danger${injectBadDigit ? " active" : ""}`}
+                  style={{ fontSize: 10.5, textAlign: "left" }}
+                  onClick={() => {
+                    setInjectBadDigit(true);
+                    setCompilerView("compiled");
+                  }}
+                >
+                  Test Safety Lock: Try a Fake AI Number
                 </button>
               </div>
-              <button type="button" className={`cn-seg-btn danger${injectBadDigit ? " active" : ""}`} style={{ fontSize: 11 }} onClick={() => setInjectBadDigit((v) => !v)}>
-                {injectBadDigit ? "Fake Digit Test: ON (blocked!)" : "Test With a Fake AI Number"}
-              </button>
+              <div style={{ fontSize: 11, color: injectBadDigit ? "#a02722" : "#535f5a", lineHeight: 1.4 }}>
+                {injectBadDigit
+                  ? "When an AI tries to sneak in an unverified number (like 15000 Cr), our safety filter catches it immediately and rejects the draft."
+                  : compilerView === "raw"
+                    ? "The AI writes blank tags like {{scenario.y10GdpCr}} instead of guessing figures."
+                    : "Our math engine replaces every blank tag with exact calculations (₹13,141.1 Cr, ₹20.0 Cr, 79.2/100)."}
+              </div>
               <div style={{ padding: "10px 12px", borderRadius: 11, background: injectBadDigit ? "#fdf3ee" : "#f6f4ee", border: `1px solid ${injectBadDigit ? "#e6c2b5" : "#e2ddd3"}`, fontFamily: compilerView === "raw" ? "var(--cn-mono)" : "var(--cn-sans)", fontSize: 11.5, lineHeight: 1.5 }}>
-                {compilerView === "raw"
-                  ? sampleDraft.executiveSummary
-                  : compileRes.valid && compileRes.compiled
-                    ? compileRes.compiled.executiveSummary
-                    : "BLOCKED — Fake number caught before reaching the reader."}
+                {injectBadDigit
+                  ? "BLOCKED — Fake number caught before reaching the user."
+                  : compilerView === "raw"
+                    ? sampleDraft.executiveSummary
+                    : compileRes.valid && compileRes.compiled
+                      ? compileRes.compiled.executiveSummary
+                      : "BLOCKED — Rejected automatically."}
               </div>
-              <div className={`cn-feedback-banner${compileRes.valid ? "" : " bad"}`} style={{ marginTop: "auto" }}>
-                <strong>What just changed:</strong>{" "}
+              <div className={`cn-badge ${compileRes.valid ? "good" : "bad"}`} style={{ marginTop: "auto", fontSize: 10, whiteSpace: "normal", lineHeight: 1.35 }}>
                 {compileRes.valid
-                  ? "Every placeholder passed safety checks and was replaced with the exact verified simulation figure."
-                  : "Our safety regex caught a raw digit invented by the AI and blocked the entire draft automatically."}
+                  ? "Safety Check Passed — 0 AI-Invented Numbers (100% Math-Verified)"
+                  : "Blocked Automatically — AI Tried to Type a Number Outside the Math Engine"}
               </div>
             </div>
           </div>
