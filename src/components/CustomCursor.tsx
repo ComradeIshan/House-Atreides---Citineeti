@@ -8,7 +8,7 @@ export default function CustomCursor() {
   const cursorRef = useRef<HTMLDivElement>(null);
   const targetPosition = useRef({ x: 0, y: 0 });
   const currentPosition = useRef({ x: 0, y: 0 });
-  const rafId = useRef<number>();
+  const rafId = useRef<number | undefined>(undefined);
 
   // Get contrasting color for text
   const getContrastColor = (bgColor: string): string => {
@@ -93,7 +93,7 @@ export default function CustomCursor() {
           elementUnderCursor.closest("a") ||
           elementUnderCursor.closest("button");
 
-        setIsHovering(isInteractive);
+        setIsHovering(!!isInteractive);
 
         // Get background color and set contrasting cursor color
         const bgColor = getElementColor(elementUnderCursor);
