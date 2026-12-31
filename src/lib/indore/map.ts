@@ -1,3 +1,4 @@
+import { utility, type ConstructionState } from './constructionTypes';
 import * as T from "three";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 import type { WardId } from "../engine/types";
@@ -30,6 +31,8 @@ import type { Result } from "./traffic";
 import type { InfrastructureType } from "./infrastructure";
 
 export type View = {
+  construction?: ConstructionState;
+  network?: Graph;
   points: number[];
   traffic?: Result;
   labels: boolean;
@@ -87,7 +90,7 @@ export function createMap(
     /* Canvas2D fallback */
   }
 
-  const sim = new IndoreSimulation(g, city.ways, {
+  let sim = new IndoreSimulation(g, city.ways, {
     density: "medium",
     pedestrianDensity: "medium",
     signalsEnabled: true,
@@ -95,6 +98,8 @@ export function createMap(
   });
 
   const world = renderer ? createIndoreScene(city, sim) : undefined;
+  const structures = new T.Group();
+  world?.scene.add(structures);
   if (renderer) host.append(renderer.domElement);
   host.append(canvas);
 
@@ -241,9 +246,14 @@ export function createMap(
       }
       for (const way of city.ways)
         line(way.path, street(way.t), Math.max(1, (6 * h) / range));
+      const plan = state.construction;
+      if (plan) for (const item of [...plan.built, plan.preview]) {
+        if (!item || !item.geometry.root.visible) continue;
+        line(item.geometry.centerline.map(p => [p.x, p.z]), item === plan.preview ? (plan.validation?.valid ? "#168474" : "#d93829") : "#5842bd", 5);
+      }
       for (const v of sim.vehicles) {
         if (!state.layers.vehicles || !state.visibility[v.kind]) continue;
-        const [x, y] = screen([v.x, v.z]);
+        const [x, y] = screen([v.x, v.z], v.y);
         if (x < -10 || x > w + 10 || y < -10 || y > h + 10) continue;
         ctx.fillStyle = v.waiting
           ? "#d93829"
@@ -264,11 +274,19 @@ export function createMap(
       const { flow, vc } = state.traffic;
       for (let tier = 0; tier < 3; tier++) {
         ctx.beginPath();
-        g.edges.forEach((e, i) => {
+        sim.graph.edges.forEach((e, i) => {
           if (!flow[i] || (vc[i] >= 1 ? 2 : vc[i] >= 0.7 ? 1 : 0) !== tier)
             return;
-          const a = screen(g.points[e.from], 0.8);
-          const b = screen(g.points[e.to], 0.8);
+          if (e.alignment) {
+            e.alignment.forEach((p, j) => {
+              const pt = screen([p.x, p.z], p.y + .1);
+              if (j) ctx.lineTo(...pt);
+              else ctx.moveTo(...pt);
+            });
+            return;
+          }
+          const a = screen(sim.graph.points[e.from], 0.8);
+          const b = screen(sim.graph.points[e.to], 0.8);
           if (a.every(Number.isFinite) && b.every(Number.isFinite)) {
             ctx.moveTo(...a);
             ctx.lineTo(...b);
@@ -371,17 +389,12 @@ export function createMap(
       }
     }
 
-    // Drawn bridge proposal A → B alignment
     const path = state.points.map((i) => g.points[i]);
-    if (path.length === 2) {
-      line(path, "white", 8);
-      line(path, "#5842bd", 5);
-    }
     path.forEach((p, i) => {
       const [x, y] = screen(p, 4);
       ctx.beginPath();
       ctx.arc(x, y, 13, 0, Math.PI * 2);
-      ctx.fillStyle = "#5842bd";
+      ctx.fillStyle = state.construction?.validation?.valid === false ? "#d93829" : "#5842bd";
       ctx.fill();
       ctx.lineWidth = 2;
       ctx.strokeStyle = "white";
@@ -443,6 +456,9 @@ export function createMap(
         elapsed,
         state.infraType ?? null,
       );
+      for (const item of state.construction?.built ?? []) {
+        item.geometry.markers[0].visible = item.geometry.bounds.distanceToPoint(camera.position) < 950;
+      }
       renderer.render(world.scene, camera);
     }
     drawOverlay();
@@ -577,9 +593,16 @@ export function createMap(
   return {
     view,
     focusWard,
+    focusStructure(bounds: T.Box3) {
+      const target = bounds.getCenter(new T.Vector3());
+      const size = bounds.getSize(new T.Vector3());
+      const distance = Math.max(120, size.length() * 1.6 / Math.min(1, camera.aspect));
+      const position = new T.Vector3(0.3, 0.85, 0.6).normalize().multiplyScalar(distance).add(target);
+      camGoal = { target, position };
+    },
     places: [...labels.keys()],
     fallback: !renderer,
-    sim,
+    get sim() { return sim; },
     applySimControls(ctrl: SimControlState) {
       sim.running = ctrl.running;
       sim.speedMultiplier = ctrl.speed;
@@ -594,6 +617,25 @@ export function createMap(
       onStats?.(sim.getStats());
     },
     update(next: View) {
+      const network = next.network ?? g;
+      if (network !== sim.graph) {
+        const { density, pedestrianDensity, signalsEnabled, pedestriansEnabled } = sim;
+        const replacement = new IndoreSimulation(network, city.ways, { density, pedestrianDensity, signalsEnabled, pedestriansEnabled });
+        replacement.running = sim.running;
+        replacement.speedMultiplier = sim.speedMultiplier;
+        sim = replacement;
+        onStats?.(sim.getStats());
+      }
+      if (next.construction !== state.construction || next.network !== state.network) {
+        structures.clear();
+        const plan = next.construction;
+        if (plan) for (const item of [...plan.built, plan.preview]) {
+          if (!item) continue;
+          const root = item.geometry.root;
+          root.visible = item === plan.preview || (!!next.network && (!utility(item.type) || plan.underground));
+          structures.add(root);
+        }
+      }
       state = next;
       canvas.style.cursor = state.picking ? "crosshair" : "grab";
     },
@@ -602,6 +644,7 @@ export function createMap(
       observer.disconnect();
       controls.dispose();
       cancelAnimationFrame(rafId);
+      structures.clear();
       world?.dispose();
       renderer?.dispose();
       host.replaceChildren();

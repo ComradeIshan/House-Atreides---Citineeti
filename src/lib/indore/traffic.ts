@@ -2,7 +2,7 @@
 import type { Graph } from "./network";
 
 // Positive costs. Heap entries may be stale after a shorter path is found.
-function shortest(
+export function shortest(
   g: Graph,
   out: number[][],
   cost: Float64Array,
