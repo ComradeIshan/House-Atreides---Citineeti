@@ -12,6 +12,7 @@
   <a href="https://github.com/ComradeIshan/House-Atreides---Citineeti/blob/ishan/indore-digital-twin/PPT_House_Atreides.pdf"><strong> PPT- House_Atreides ↗</strong></a>
   &nbsp;·&nbsp;
   <a href="https://drive.google.com/file/d/1ytnsOvfzbkWE_hJCLdX1blMZ2xZehzbn/view?usp=sharing"><strong>VIDEO LINK ↗</strong></a>
+  <a href="https://youtu.be/UTHTag8Fnhs"><strong>VIDEO LINK Youtube↗</strong></a>
 </p>
 
 <p align="center">
