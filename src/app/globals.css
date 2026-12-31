@@ -773,9 +773,6 @@ th:first-child {
   .track {
     margin: 3px 0;
   }
-  .charts svg.recharts-surface {
-    max-height: 34px;
-  }
   footer {
     padding: 6px 14px;
   }
@@ -816,13 +813,7 @@ th:first-child {
     grid-template-columns: 206px 1fr 226px;
   }
 }
-@media (max-width: 1050px) {
-  nav {
-    gap: 13px;
-  }
-  .landing header {
-    font-size: 12px;
-  }
+@media (max-width: 1260px) {
   #world header {
     flex-wrap: wrap;
   }
@@ -834,6 +825,14 @@ th:first-child {
   .telemetry small {
     display: inline;
     margin-right: 4px;
+  }
+}
+@media (max-width: 1050px) {
+  nav {
+    gap: 13px;
+  }
+  .landing header {
+    font-size: 12px;
   }
   .lens svg {
     width: 58px;
@@ -1108,12 +1107,10 @@ body {
     font-size: 12px;
   }
 }
-/* Keep the old chart width contained until ResizeObserver catches up. */
+/* Recharts measures inside a zero-width element. Clip at the card instead
+   of limiting the measured chart wrapper to 100% of that element. */
 .spark {
   overflow: hidden;
-}
-.spark .recharts-wrapper, .spark .recharts-surface {
-  max-width: 100%;
 }
 /* Map Theme Selector (Cockpit + How It Works Flyover) */
 .themes {

@@ -35,12 +35,7 @@ const green = "#1E4D3B",
   red = "#BE123C";
 function Gauge({ value }: { value: number }) {
   return (
-    <svg
-      aria-hidden
-      viewBox="0 0 60 34"
-      style={{ width: "23%", height: "auto", maxWidth: 56 }}
-      className="self-center"
-    >
+    <svg aria-hidden viewBox="0 0 60 34" style={{ width: 36, height: 20 }}>
       <path
         d="M4 30 A26 26 0 0 1 56 30"
         stroke="#E2E4DF"
@@ -89,9 +84,9 @@ function Spark({ k }: { k: keyof typeof labels }) {
     ],
     debt: [
       saved > 0
-        ? money(saved) + " saved vs CapEx"
+        ? money(saved) + " saved"
         : saved < 0
-          ? "+" + money(-saved) + " vs CapEx"
+          ? "+" + money(-saved)
           : money(0) + " vs CapEx",
       saved < 0 ? red : green,
     ],
@@ -121,13 +116,13 @@ function Spark({ k }: { k: keyof typeof labels }) {
       ? [Math.min(...values), Math.max(...values)]
       : [0, 100];
     return (
-      <ResponsiveContainer width="100%" height={large ? 280 : 34} minWidth={1}>
+      <ResponsiveContainer width="100%" height={large ? 280 : 56} minWidth={1}>
         <ComposedChart
           data={data}
           accessibilityLayer={large}
           margin={
             large
-              ? { top: 26, right: 16, left: 8, bottom: 0 }
+              ? { top: 30, right: 18, left: 10, bottom: 0 }
               : { top: 6, right: 6, left: 6, bottom: 6 }
           }
         >
@@ -151,7 +146,14 @@ function Spark({ k }: { k: keyof typeof labels }) {
             hide={!large}
             domain={domain}
             allowDataOverflow
-            width={65}
+            width={56}
+            tick={{ fontSize: 11, fill: "#53645C" }}
+            tickFormatter={(value: number) => {
+              if (!isMoney) return Math.round(value).toString();
+              return value >= 1000
+                ? "₹" + (value / 1000).toFixed(1) + "k"
+                : "₹" + Math.round(value).toLocaleString("en-IN");
+            }}
             tickLine={false}
             axisLine={false}
           />
@@ -164,13 +166,11 @@ function Spark({ k }: { k: keyof typeof labels }) {
               const row = data[payload?.[0]?.payload?.year];
               if (!active || !row) return null;
               const fmt = (n: number) =>
-                large
-                  ? (isMoney ? "₹" : "") +
-                    n.toLocaleString("en-IN", { maximumFractionDigits: 15 }) +
-                    (isMoney ? " Cr" : " / 100")
-                  : n.toLocaleString("en-IN", { maximumFractionDigits: 1 });
+                isMoney ? money(n) : n.toFixed(1) + " / 100";
               return (
-                <div className="rounded-lg border border-stone-200 bg-white px-2 py-1 text-[10px] leading-tight shadow-sm">
+                <div
+                  className={`rounded-lg border border-stone-200 bg-white tabular-nums shadow-sm ${large ? "p-3 text-xs leading-5" : "px-2 py-1 text-[10px] leading-tight"}`}
+                >
                   <b>
                     Y{row.year} · {large ? "Current Policy" : "Policy"}{" "}
                     {fmt(row.current)}
@@ -260,8 +260,8 @@ function Spark({ k }: { k: keyof typeof labels }) {
             fill={green}
             stroke="white"
             strokeWidth={1.4}
-            className="[&_circle]:transition-all [&_circle]:duration-200"
             style={{
+              transition: "cx 200ms ease, cy 200ms ease",
               filter: "drop-shadow(0 0 3px " + green + "80)",
             }}
           />
@@ -280,31 +280,33 @@ function Spark({ k }: { k: keyof typeof labels }) {
           dialog.current?.showModal();
         }}
       >
-        <div className="flex flex-wrap items-center justify-between gap-x-1">
+        <div className="flex items-center justify-between gap-x-1">
           <small>{labels[k]}</small>
           <b
-            className="rounded-md px-1.5 py-0.5 text-[clamp(9px,0.72vw,11px)] font-semibold"
+            className="shrink-0 rounded-md px-1.5 py-0.5 text-[clamp(9px,0.72vw,11px)] font-semibold"
+            title={k === "debt" && saved !== 0 ? badge + " vs CapEx" : badge}
             style={{
               color: tone,
               backgroundColor: tone === green ? "#E0F1E7" : tone + "15",
             }}
           >
             {badge}
+            {k === "debt" && saved !== 0 && (
+              <span className="inline! max-[1260px]:hidden!"> vs CapEx</span>
+            )}
           </b>
         </div>
-        <strong>
-          {isMoney ? money(now[k]) : now[k].toFixed(1) + " / 100"}
-        </strong>
-        <div className="flex items-center gap-1">
-          <div className="min-w-0 flex-1">
-            {plot(false)}
-            <div className="grid grid-cols-3 text-center text-[9px] font-normal leading-tight text-stone-600">
-              <div className="text-left">Y0</div>
-              <div className="whitespace-nowrap">Y{year}</div>
-              <div className="text-right">Y10</div>
-            </div>
-          </div>
+        <div className="flex min-h-[20px] items-center justify-between">
+          <strong>
+            {isMoney ? money(now[k]) : now[k].toFixed(1) + " / 100"}
+          </strong>
           {!isMoney && <Gauge value={now[k]} />}
+        </div>
+        <div className="h-[56px] w-full min-w-0">{plot(false)}</div>
+        <div className="grid grid-cols-3 text-center text-[9px] font-normal leading-tight text-stone-600">
+          <div className="text-left">Y0</div>
+          <div className="whitespace-nowrap">Y{year}</div>
+          <div className="text-right">Y10</div>
         </div>
       </button>
       <dialog
