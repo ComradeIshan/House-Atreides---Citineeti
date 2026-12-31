@@ -61,7 +61,8 @@ const beats = [
   ],
 ];
 function Cockpit() {
-  const [beat, B] = useState(0),
+  // Open straight into the cockpit by default; users can launch the tour anytime.
+  const [beat, B] = useState(beats.length),
     intro = beat < beats.length;
   const {
     snap,
@@ -86,11 +87,26 @@ function Cockpit() {
       <main id="world" className={intro ? "intro" : ""}>
         <header>
           <Brand />
-          <a href="/indore" style={{ whiteSpace: "nowrap", fontSize: 13 }}>
-            Indore ↗
-          </a>
+          {!intro && (
+            <button
+              type="button"
+              className="world-tour-btn"
+              onClick={() => B(0)}
+              style={{
+                whiteSpace: "nowrap",
+                fontSize: 12,
+                padding: "6px 12px",
+                borderRadius: 6,
+                border: "1px solid rgba(25, 75, 56, 0.22)",
+                background: "transparent",
+                color: "#194b38",
+              }}
+            >
+              Tour
+            </button>
+          )}
           {intro ? (
-            <button className="cta" onClick={() => B(6)}>
+            <button className="cta" onClick={() => B(beats.length)}>
               Skip Intro →
             </button>
           ) : (
@@ -191,18 +207,38 @@ function Cockpit() {
               expanded
             />
             {intro ? (
-              <article className="card caption">
-                <div className="caption-top">
-                  <small>Chapter {beats[beat][0]} / 04</small>
+              <article className="world-intro-card">
+                <div className="world-intro-top">
+                  <span className="world-intro-kicker">
+                    <i aria-hidden="true" />
+                    Chapter {beats[beat][0]} / 04
+                  </span>
                   <ThemeSelector compact />
                 </div>
-                <h2>{beat === 0 ? themeMeta.name : beats[beat][1]}</h2>
-                <p>
-                  {beat === 0
-                    ? `Meet ${base[0].pop.toLocaleString("en-IN")} residents in a city with ${money(base[0].GDP)} GDP and ${money(base[0].R_mun)} annual revenue.`
-                    : beats[beat][2]}
-                </p>
-                <button onClick={() => B(beat + 1)}>Continue →</button>
+                <div className="world-intro-body">
+                  <h2>{beat === 0 ? themeMeta.name : beats[beat][1]}</h2>
+                  <p>
+                    {beat === 0
+                      ? `Meet ${base[0].pop.toLocaleString("en-IN")} residents in a city with ${money(base[0].GDP)} GDP and ${money(base[0].R_mun)} annual revenue.`
+                      : beats[beat][2]}
+                  </p>
+                </div>
+                <div className="world-intro-actions">
+                  <button
+                    type="button"
+                    className="world-intro-next"
+                    onClick={() => B(beat + 1)}
+                  >
+                    {beat === beats.length - 1 ? "Enter Cockpit →" : "Continue →"}
+                  </button>
+                  <button
+                    type="button"
+                    className="world-intro-skip"
+                    onClick={() => B(beats.length)}
+                  >
+                    Skip to Cockpit
+                  </button>
+                </div>
               </article>
             ) : (
               <>

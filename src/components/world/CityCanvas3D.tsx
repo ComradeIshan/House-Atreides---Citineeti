@@ -82,6 +82,12 @@ function start(el: HTMLDivElement, initialProps: Props) {
   controls.enableDamping = true;
   controls.enableZoom = !initialProps.hero;
   controls.enablePan = !initialProps.hero;
+  const prefersReducedMotion =
+    typeof window !== "undefined" &&
+    window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  controls.autoRotate = !!initialProps.hero && !prefersReducedMotion;
+  controls.autoRotateSpeed = 0.72;
+  let resumeTimer = 0;
 
   let zoom = 1;
   const target = new V();
@@ -288,6 +294,18 @@ function start(el: HTMLDivElement, initialProps: Props) {
     const h = el.clientHeight || 1;
     renderer.setSize(w, h);
     const expanded = !!currentProps.expanded;
+    if (currentProps.hero && expanded) {
+      // Tight symmetrical bounding fit for the 1200x1000 slab rotating 360°
+      const fitW = 1600;
+      const fitH = 880;
+      const a = Math.max(fitW / w, fitH / h) / 2;
+      cam.left = -a * w;
+      cam.right = a * w;
+      cam.top = a * h;
+      cam.bottom = -a * h;
+      cam.updateProjectionMatrix();
+      return;
+    }
     const baseW = currentProps.hero ? 810 : 842;
     const baseH = currentProps.hero ? 522 : 567;
     const scale = expanded ? 1.18 : 1;
@@ -301,22 +319,50 @@ function start(el: HTMLDivElement, initialProps: Props) {
 
   function camera(key: string, instant = false) {
     const meta = activeThemeCfg?.meta ?? THEME_META[currentProps.theme ?? "city"];
+    // In hero mode, always orbit the exact geometric center (390, 360) for perfect left/right symmetry
     const pt =
-      meta.cameraTargets[key] ??
-      centers[+key[1] - 1] ??
-      [390, 360];
+      currentProps.hero && key === "City"
+        ? ([390, 360] as [number, number])
+        : (meta.cameraTargets[key] ??
+            centers[+key[1] - 1] ??
+            [390, 360]);
     target.set(pt[0], 0, pt[1]);
-    zoom = key === "City" ? (currentProps.expanded ? 0.68 : 1) : 1.94;
+    zoom =
+      key === "City"
+        ? currentProps.expanded
+          ? currentProps.hero
+            ? 1.0
+            : 0.68
+          : 1
+        : 1.94;
     flight = true;
     if (instant) {
       controls.target.copy(target);
-      cam.position.copy(target).add(new V(490, 640, 770));
+      // Exact 45° symmetrical azimuth (x === z) on hero so both sides balance evenly
+      const offset = currentProps.hero
+        ? new V(690, 560, 690)
+        : new V(490, 640, 770);
+      cam.position.copy(target).add(offset);
       cam.zoom = zoom;
       cam.updateProjectionMatrix();
       controls.update();
     }
   }
-  controls.addEventListener("start", () => (flight = false));
+  controls.addEventListener("start", () => {
+    flight = false;
+    if (currentProps.hero) {
+      controls.autoRotate = false;
+      if (resumeTimer) window.clearTimeout(resumeTimer);
+    }
+  });
+  controls.addEventListener("end", () => {
+    if (currentProps.hero && !prefersReducedMotion) {
+      if (resumeTimer) window.clearTimeout(resumeTimer);
+      resumeTimer = window.setTimeout(() => {
+        if (!disposed) controls.autoRotate = true;
+      }, 2200);
+    }
+  });
   camera(initialProps.camera, true);
 
   const ro = new ResizeObserver(updateFrustum);
@@ -435,6 +481,7 @@ function start(el: HTMLDivElement, initialProps: Props) {
     flood.geometry.dispose();
     flood.geometry = new T.BoxGeometry(fw, 1, fd);
     updateFrustum();
+    if (currentProps.hero) camera("City", true);
     applySnapshot(currentProps);
   }
   let lastThemeKey = "";
@@ -505,11 +552,11 @@ function start(el: HTMLDivElement, initialProps: Props) {
           vertices.setY(
             i,
             wm.amp *
-              Math.sin(
-                vertices.getX(i) * 0.2 +
-                  t * wm.freq +
-                  vertices.getZ(i) * 0.16,
-              ),
+            Math.sin(
+              vertices.getX(i) * 0.2 +
+              t * wm.freq +
+              vertices.getZ(i) * 0.16,
+            ),
           );
         }
         vertices.needsUpdate = true;
@@ -568,6 +615,7 @@ function start(el: HTMLDivElement, initialProps: Props) {
     },
     dispose() {
       disposed = true;
+      if (resumeTimer) window.clearTimeout(resumeTimer);
       cancelAnimationFrame(frame);
       ro.disconnect();
       controls.dispose();

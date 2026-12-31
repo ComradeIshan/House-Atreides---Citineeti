@@ -1,4 +1,4 @@
-﻿export type Point = [number, number];
+export type Point = [number, number];
 export type Tags = Record<string, string>;
 type Feature = {
   id: string;
@@ -32,6 +32,169 @@ export function mass(t: Tags): Pick<Area, "height" | "source"> {
   if (floors > 0) return { height: floors * 3, source: "levels" };
   return { height: 6, source: "default" };
 }
+export const DEMO_DENSITY_WARD = "W5" as const;
+export const DEMO_DENSITY_REDUCTION = 0.27;
+export const ROAD_SETBACK_METERS = 10;
+
+// Mirrors W5 (Saraswati-Kanh Riverside) in wards.ts to avoid a circular import.
+export const DEMO_WARD_POLYGON: Point[] = [
+  [-550, -220],
+  [120, -120],
+  [560, -130],
+  [560, 1520],
+  [-550, 1520],
+  [-680, 980],
+];
+
+type RoadSeg = [ax: number, az: number, bx: number, bz: number, halfWidth: number, major: boolean];
+
+function polygonCentroid(ring: Point[]): Point {
+  let cx = 0,
+    cz = 0;
+  for (const p of ring) {
+    cx += p[0];
+    cz += p[1];
+  }
+  const n = ring.length || 1;
+  return [cx / n, cz / n];
+}
+
+function pointInRing(x: number, z: number, poly: Point[]): boolean {
+  let inside = false;
+  for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) {
+    const [xi, zi] = poly[i];
+    const [xj, zj] = poly[j];
+    if (zi > z !== zj > z && x < ((xj - xi) * (z - zi)) / (zj - zi || 1e-6) + xi) {
+      inside = !inside;
+    }
+  }
+  return inside;
+}
+
+function roadHalfWidthApprox(t: Tags): number {
+  const one = t.oneway
+    ? ["yes", "1", "true", "-1"].includes(t.oneway)
+    : t.junction === "roundabout";
+  const main = /^(primary|secondary)/.test(t.highway ?? "");
+  const lanes = Number(t.lanes) || (one ? 1 : main ? 4 : 2);
+  return Math.max(2.6, lanes * 1.65);
+}
+
+function nearestRoadInfo(
+  px: number,
+  pz: number,
+  grid: Map<string, RoadSeg[]>,
+  majorOnly = false,
+): { clearance: number; nx: number; nz: number } | null {
+  const cell = grid.get(`${Math.floor(px / 32)},${Math.floor(pz / 32)}`);
+  if (!cell) return null;
+  let best = Infinity;
+  let bestNx = 0;
+  let bestNz = 0;
+  for (let i = 0; i < cell.length; i++) {
+    const s = cell[i];
+    if (majorOnly && !s[5]) continue;
+    const ux = s[2] - s[0];
+    const uz = s[3] - s[1];
+    const lenSq = ux * ux + uz * uz || 1;
+    const t = Math.max(0, Math.min(1, ((px - s[0]) * ux + (pz - s[1]) * uz) / lenSq));
+    const dx = px - (s[0] + t * ux);
+    const dz = pz - (s[1] + t * uz);
+    const dist = Math.hypot(dx, dz);
+    const clearance = dist - s[4];
+    if (clearance < best) {
+      best = clearance;
+      const inv = dist > 1e-4 ? 1 / dist : 0;
+      bestNx = dist > 1e-4 ? dx * inv : -uz / Math.sqrt(lenSq);
+      bestNz = dist > 1e-4 ? dz * inv : ux / Math.sqrt(lenSq);
+    }
+  }
+  return best === Infinity ? null : { clearance: best, nx: bestNx, nz: bestNz };
+}
+
+function applyDensityAndSetback(
+  areas: Area[],
+  ways: Way[],
+  clamp: (p: Point) => Point,
+): Area[] {
+  const grid = new Map<string, RoadSeg[]>();
+  const pad = ROAD_SETBACK_METERS + 8;
+  for (const w of ways) {
+    const hw = w.t.highway;
+    if (!hw || ["path", "footway", "steps", "construction"].includes(hw)) continue;
+    const halfWidth = roadHalfWidthApprox(w.t);
+    const major = /^(primary|secondary|tertiary)/.test(hw);
+    const r = halfWidth + pad;
+    for (let i = 1; i < w.path.length; i++) {
+      const a = w.path[i - 1];
+      const b = w.path[i];
+      const seg: RoadSeg = [a[0], a[1], b[0], b[1], halfWidth, major];
+      const x0 = Math.floor((Math.min(a[0], b[0]) - r) / 32);
+      const x1 = Math.floor((Math.max(a[0], b[0]) + r) / 32);
+      const z0 = Math.floor((Math.min(a[1], b[1]) - r) / 32);
+      const z1 = Math.floor((Math.max(a[1], b[1]) + r) / 32);
+      for (let gx = x0; gx <= x1; gx++) {
+        for (let gz = z0; gz <= z1; gz++) {
+          const k = `${gx},${gz}`;
+          let arr = grid.get(k);
+          if (!arr) grid.set(k, (arr = []));
+          arr.push(seg);
+        }
+      }
+    }
+  }
+
+  // Collect unnamed buildings in the demonstration ward for deterministic ~27% thinning,
+  // prioritizing buildings closest to roads to maximize construction clearance.
+  const wardCandidates: { idx: number; clearance: number; tie: number }[] = [];
+  for (let i = 0; i < areas.length; i++) {
+    const a = areas[i];
+    if (a.source === "water" || a.source === "platform" || a.name || !a.rings[0]) continue;
+    const [cx, cz] = polygonCentroid(a.rings[0]);
+    if (!pointInRing(cx, cz, DEMO_WARD_POLYGON)) continue;
+    const info = nearestRoadInfo(cx, cz, grid, false);
+    const tie = Math.abs(Math.sin(cx * 12.9898 + cz * 78.233) * 43758.5453) % 1;
+    wardCandidates.push({
+      idx: i,
+      clearance: info ? info.clearance : Infinity,
+      tie,
+    });
+  }
+
+  const dropSet = new Set<number>();
+  if (wardCandidates.length > 0) {
+    const removeCount = Math.round(wardCandidates.length * DEMO_DENSITY_REDUCTION);
+    wardCandidates.sort((a, b) => a.clearance - b.clearance || a.tie - b.tie);
+    for (let i = 0; i < removeCount; i++) {
+      dropSet.add(wardCandidates[i].idx);
+    }
+  }
+
+  const result: Area[] = [];
+  for (let i = 0; i < areas.length; i++) {
+    if (dropSet.has(i)) continue;
+    const a = areas[i];
+    if (a.source !== "water" && a.source !== "platform" && !a.name && a.rings[0]) {
+      const [cx, cz] = polygonCentroid(a.rings[0]);
+      const info = nearestRoadInfo(cx, cz, grid, true);
+      if (info && info.clearance < ROAD_SETBACK_METERS) {
+        const push = Math.min(ROAD_SETBACK_METERS, ROAD_SETBACK_METERS - info.clearance);
+        if (push > 0.25) {
+          const dx = info.nx * push;
+          const dz = info.nz * push;
+          result.push({
+            ...a,
+            rings: a.rings.map((ring) => ring.map(([x, z]) => clamp([x + dx, z + dz]))),
+          });
+          continue;
+        }
+      }
+    }
+    result.push(a);
+  }
+  return result;
+}
+
 export function ingest(data: {
   features: Feature[];
   timestamp: string;
@@ -196,10 +359,14 @@ export function ingest(data: {
     }
   }
   
-  console.log(`✂️ Clipped to map bounds: ${areas.length} areas, ${ways.length} ways (strict boundary enforcement)`);
-  
+  const optimizedAreas = applyDensityAndSetback(areas, ways, clampToBounds);
+
+  console.log(
+    `✂️ Clipped to map bounds: ${optimizedAreas.length} areas (${areas.length - optimizedAreas.length} cleared in ${DEMO_DENSITY_WARD}), ${ways.length} ways (strict boundary enforcement)`,
+  );
+
   return {
-    areas,
+    areas: optimizedAreas,
     ways,
     bounds,
     timestamp: data.timestamp,

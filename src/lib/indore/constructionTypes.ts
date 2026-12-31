@@ -1,4 +1,4 @@
-﻿import type { Vector3, Group, Box3, Mesh } from "three";
+import type { Vector3, Group, Box3, Mesh } from "three";
 
 export type InfrastructureConstructionType =
   | "bridge"
@@ -54,6 +54,50 @@ export interface ProposedInfrastructure {
   length: number;
   cost: number | null;
 }
+export interface Suggestion {
+  id: string;
+  type: InfrastructureConstructionType;
+  startVertex: number;
+  endVertex: number;
+  reason: string;
+  priority: "high" | "medium" | "low";
+  estimatedImprovement: string;
+  score?: number;
+  crossesWater?: boolean;
+  shortcutLength?: number;
+  widenedLanes?: number;
+}
+export interface CongestionPoint {
+  edgeIndex: number;
+  vcRatio: number;
+  avgDelay: number;
+}
+export interface ConnectivityGap {
+  area1: number;
+  area2: number;
+  detourLength: number;
+  directDistance: number;
+  startVertex: number;
+  endVertex: number;
+}
+export interface BridgeSuggestion extends Suggestion {
+  crossesWater: boolean;
+  shortcutLength: number;
+}
+export interface MetricDetail {
+  label: string;
+  value: string;
+  color?: string;
+}
+export interface MetricCard {
+  label: string;
+  value: string;
+  unit?: string;
+  color?: string;
+  trend?: "up" | "down" | "neutral";
+  collapsible?: boolean;
+  details?: MetricDetail[];
+}
 export interface ConstructionState {
   mode: InfrastructureConstructionType | null;
   phase: "idle" | "selecting_start" | "selecting_end" | "previewing";
@@ -64,6 +108,8 @@ export interface ConstructionState {
   validation: ValidationResult | null;
   built: ProposedInfrastructure[];
   underground: boolean;
+  suggestions: Suggestion[];
+  showingSuggestions: boolean;
 }
 export const utility = (t: InfrastructureConstructionType) =>
   t === "pipeline" || t === "drainage";

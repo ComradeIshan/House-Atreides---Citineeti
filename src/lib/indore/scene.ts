@@ -28,6 +28,7 @@ import {
   type IndoreCraftContext 
 } from "./craftBuilder";
 import { extractInfrastructure, type InfrastructureType } from "./infrastructure";
+import { buildRoadGeometries } from "./roadGeometry";
 
 export type MapVisualMode = "city" | "density" | "simulation";
 
@@ -772,9 +773,6 @@ export function createIndoreScene(
     roughness: 0.88,
   });
 
-  const roadBatch = new TexturedBatch();
-  const riverWayBatch = new TexturedBatch();
-  const sidewalkBatch = new TexturedBatch();
   const markingsBatch = new TexturedBatch();
   const bridgeGirderBatch = new TexturedBatch();
 
@@ -852,17 +850,6 @@ export function createIndoreScene(
 
     if (isWater) {
       for (let i = 1; i < path.length; i++) {
-        addQuad(
-          riverWayBatch,
-          path[i - 1][0],
-          path[i - 1][1],
-          path[i][0],
-          path[i][1],
-          hw,
-          0.19,
-          whiteColor,
-          0.025,
-        );
         const dx = path[i][0] - path[i - 1][0];
         const dz = path[i][1] - path[i - 1][1];
         const len = Math.hypot(dx, dz);
@@ -892,22 +879,8 @@ export function createIndoreScene(
       continue;
     }
 
-    const color = isRail
-      ? ["construction", "proposed"].includes(t.railway)
-        ? colRailPlan
-        : colRail
-      : isFoot
-        ? colFootway
-        : t.tunnel === "yes"
-          ? colTunnel
-          : isBridge
-            ? colBridgeDeck
-            : isMain
-              ? colRoadMain
-              : colRoadLocal;
-
-    const target = isFoot ? sidewalkBatch : roadBatch;
-
+    // Process bridge girders, markings, lamps, trees per segment
+    // (Road, river, rail, footway, and sidewalk surfaces are built continuously below.)
     for (let i = 1; i < path.length; i++) {
       const a = path[i - 1];
       const b = path[i];
@@ -918,8 +891,6 @@ export function createIndoreScene(
       const tx = dx / len;
       const tz = dz / len;
       const ln = leftNormal(tx, tz);
-
-      addQuad(target, a[0], a[1], b[0], b[1], hw, h, color, 0.08);
 
       if (isBridge && h > 1.5) {
         for (const side of [-1, 1]) {
@@ -946,23 +917,6 @@ export function createIndoreScene(
       }
 
       if (isRail || isFoot) continue;
-
-      if ((isMain || isTertiary) && !isBridge && Math.abs(h - 0.35) < 1) {
-        for (const side of [-1, 1]) {
-          const off = hw + 1.0;
-          addQuad(
-            sidewalkBatch,
-            a[0] + ln[0] * off * side,
-            a[1] + ln[1] * off * side,
-            b[0] + ln[0] * off * side,
-            b[1] + ln[1] * off * side,
-            1.05,
-            h + 0.12,
-            colSidewalk,
-            0.08,
-          );
-        }
-      }
 
       if (isMain || (isTertiary && len > 10)) {
         const my = h + 0.045;
@@ -1094,50 +1048,50 @@ export function createIndoreScene(
     }
   }
 
-  // Intersection node caps
-  const capGeo = new T.CylinderGeometry(1, 1, 0.06, 12);
-  const capEntries: { x: number; y: number; z: number; r: number }[] = [];
-  for (const node of sim.graph.core) {
-    const outs = sim.outEdges[node];
-    if (outs.length < 3) continue;
-    let maxHw = 0;
-    let elev = 0.35;
-    for (const ei of outs) {
-      const eg = sim.edgeGeoms[ei];
-      if (eg.halfWidth > maxHw) maxHw = eg.halfWidth;
-      if (eg.elevation > elev) elev = eg.elevation;
-    }
-    if (maxHw > 0) {
-      const p = sim.graph.points[node];
-      capEntries.push({ x: p[0], y: elev - 0.03, z: p[1], r: maxHw });
-    }
-  }
-  const capMesh = new T.InstancedMesh(
-    capGeo,
-    new T.MeshStandardMaterial({ color: 0x565a5c, roughness: 0.88 }),
-    Math.max(1, capEntries.length),
+  // Build continuous indexed road, river, rail, footway, sidewalk & N-way intersection batches
+  const roadResult = buildRoadGeometries(
+    city.ways,
+    sim.graph,
+    {
+      roadMain: colRoadMain,
+      roadLocal: colRoadLocal,
+      bridgeDeck: colBridgeDeck,
+      tunnel: colTunnel,
+      rail: colRail,
+      railPlan: colRailPlan,
+      footway: colFootway,
+      sidewalk: colSidewalk,
+      water: whiteColor,
+    },
+    5000,
   );
-  capMesh.count = capEntries.length;
-  capMesh.receiveShadow = true;
-  capEntries.forEach((c, i) => {
-    DUMMY.position.set(c.x, c.y, c.z);
-    DUMMY.rotation.set(0, 0, 0);
-    DUMMY.scale.set(c.r, 1, c.r);
-    DUMMY.updateMatrix();
-    capMesh.setMatrixAt(i, DUMMY.matrix);
-  });
-  infraGroup.add(capMesh);
 
-  if (riverWayBatch.positions.length)
-    infraGroup.add(riverWayBatch.build(waterMat, false, true));
-  if (roadBatch.positions.length)
-    infraGroup.add(roadBatch.build(asphaltMat, false, true));
-  if (sidewalkBatch.positions.length)
-    infraGroup.add(sidewalkBatch.build(sidewalkMat, false, true));
+  for (const batch of roadResult.roadBatches) {
+    const mat =
+      batch.materialType === "water"
+        ? waterMat
+        : batch.materialType === "sidewalk"
+          ? sidewalkMat
+          : asphaltMat;
+    const mesh = new T.Mesh(batch.geometry, mat);
+    mesh.receiveShadow = true;
+    infraGroup.add(mesh);
+  }
+  for (const batch of roadResult.intersectionBatches) {
+    const mesh = new T.Mesh(batch.geometry, asphaltMat);
+    mesh.receiveShadow = true;
+    infraGroup.add(mesh);
+  }
   if (markingsBatch.positions.length)
     infraGroup.add(markingsBatch.build(markMat, false, false));
   if (bridgeGirderBatch.positions.length)
     infraGroup.add(bridgeGirderBatch.build(bridgeSideMat, true, true));
+
+  if (process.env.NODE_ENV === "development") {
+    console.info(
+      `[roadGeometry] ways=${roadResult.stats.wayCount} segs=${roadResult.stats.segmentCount} skipped=${roadResult.stats.skippedShortSegments} miters=${roadResult.stats.miterCount} bevels=${roadResult.stats.bevelCount} junctions=${roadResult.stats.junctionCount} verts=${roadResult.stats.vertexCount} tris=${roadResult.stats.triangleCount} drawCalls=${roadResult.stats.drawCalls} buildMs=${roadResult.stats.buildMs.toFixed(2)}`,
+    );
+  }
 
   const pierGeo = new T.CylinderGeometry(0.65, 0.8, 1, 8);
   const pierMesh = new T.InstancedMesh(

@@ -85,6 +85,13 @@ function useModel() {
     [history, policy, year, lens, shocks],
   );
   useEffect(() => {
+    if (typeof window === "undefined") return;
+    const t = new URLSearchParams(window.location.search).get("theme");
+    if (t === "city" || t === "coastal" || t === "beach" || t === "mountain") {
+      set({ theme: t });
+    }
+  }, []);
+  useEffect(() => {
     if (!playing) return;
     const t = setTimeout(
       () => set(year === 10 ? { playing: false } : { year: year + 1 }),

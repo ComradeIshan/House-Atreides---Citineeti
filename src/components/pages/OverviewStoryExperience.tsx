@@ -575,6 +575,7 @@ export default function OverviewStoryExperience() {
     <div className="cn-page cn-fieldbook" lang={lang}>
       <MarketingNavbar
         lang={lang}
+        mode="docked"
         onToggleLang={() => setLang((l) => (l === "en" ? "hi" : "en"))}
       />
 
@@ -757,7 +758,7 @@ export default function OverviewStoryExperience() {
                 <Link href="/how-it-works" className="cn-cta-outline">
                   See How It Works <ArrowRight size={14} />
                 </Link>
-                <Link href="/world" className="cn-cta">
+                <Link href="/indore" className="cn-cta">
                   Enter City World <ArrowRight size={14} />
                 </Link>
               </div>

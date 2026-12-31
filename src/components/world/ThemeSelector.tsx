@@ -1,8 +1,39 @@
 "use client";
+import Link from "next/link";
 import { useCity } from "../CityProvider";
 import { ENABLED_THEMES, THEME_META, type ThemeId } from "./themes";
 
-function ThemeThumb({ id }: { id: ThemeId }) {
+export function IndoreThumb() {
+  return (
+    <svg viewBox="0 0 64 40" width="44" height="28" aria-hidden>
+      <rect width="64" height="40" rx="4" fill="#ece9e1" />
+      {/* Subtle ward grid & realistic OSM road arteries */}
+      <path
+        d="M0 13 L64 10 M0 28 L64 26 M19 0 L22 40 M43 0 L41 40 M10 0 L34 40"
+        stroke="#c9c4b8"
+        strokeWidth="2.2"
+        fill="none"
+      />
+      <path
+        d="M0 20 L64 18 M31 0 L32 40"
+        stroke="#194b38"
+        strokeWidth="1.6"
+        opacity="0.7"
+      />
+      {/* Realistic urban footprints */}
+      <rect x="6" y="4" width="8" height="6" rx="1" fill="#cfc9ba" />
+      <rect x="24" y="4" width="12" height="5" rx="1" fill="#d8c3a5" />
+      <rect x="46" y="4" width="12" height="4" rx="1" fill="#c49474" />
+      <rect x="6" y="21" width="10" height="5" rx="1" fill="#d4cfc4" />
+      <rect x="24" y="21" width="13" height="5" rx="1" fill="#5b8b72" opacity="0.75" />
+      <rect x="46" y="20" width="11" height="5" rx="1" fill="#d6b58f" />
+      <rect x="25" y="30" width="11" height="6" rx="1" fill="#c9c2b2" />
+      <circle cx="32" cy="19" r="3" fill="#a9863c" stroke="#faf8f5" strokeWidth="1" />
+    </svg>
+  );
+}
+
+export function ThemeThumb({ id }: { id: ThemeId }) {
   if (id === "coastal") {
     return (
       <svg viewBox="0 0 64 40" width="44" height="28" aria-hidden>
@@ -112,6 +143,15 @@ export default function ThemeSelector({ compact = false }: { compact?: boolean }
           </button>
         );
       })}
+      <Link
+        href="/indore"
+        className="theme-chip theme-chip-indore"
+        title="Realistic Indore · 6-Ward OSM Digital Twin"
+        aria-label="Open Realistic Indore Digital Twin"
+      >
+        <IndoreThumb />
+        <span>Indore</span>
+      </Link>
     </div>
   );
 }

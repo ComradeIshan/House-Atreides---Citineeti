@@ -552,7 +552,7 @@ export default function TechStackView() {
           <Link href="/math-rag" className="cn-cta-outline">
             ← Back to Math &amp; RAG
           </Link>
-          <Link href="/world" className="cn-cta">
+          <Link href="/indore" className="cn-cta">
             Enter City World <ArrowRight size={15} />
           </Link>
         </div>

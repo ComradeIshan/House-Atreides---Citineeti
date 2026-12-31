@@ -132,8 +132,8 @@ export default function LandingSections({ hi }: { hi: boolean }) {
                 ShieldCheck,
                 hi ? "शून्य-भ्रम नीति AI साथी" : "Grounded Policy RAG — Zero Hallucination",
                 hi
-                  ? "हर आंकड़ा सत्यापित {{factId}} टोकन से आता है और असली भारतीय योजनाओं का हवाला देता है।"
-                  : "An AI Senior Partner citing real Indian statutes via verified {{factId}} tokens—never inventing numbers.",
+                  ? "हर आंकड़ा सत्यापित फ़ैक्ट आईडी से आता है और असली भारतीय योजनाओं का हवाला देता है।"
+                  : "An AI Senior Partner citing real Indian statutes via verified fact IDs—never inventing numbers.",
               ],
               [
                 Scale,
@@ -224,7 +224,7 @@ export default function LandingSections({ hi }: { hi: boolean }) {
               ["01", hi ? "मालवा-नगर और इंदौर 3D ट्विन" : "Malwa-Nagar & Indore Digital Twins"],
               ["02", hi ? "10-वर्षीय गणित व BPR ट्रैफ़िक" : "10-Year Coupled Dynamics & BPR Traffic"],
               ["03", hi ? "5 सुरक्षा नियम व प्री-GAD गेट" : "5 Guardrails & Pre-GAD Alignment Gate"],
-              ["04", hi ? "RAG नीति व {{factId}} AI साथी" : "Policy RAG & {{factId}} AI Partner"],
+              ["04", hi ? "RAG नीति व सत्यापित फ़ैक्ट आईडी AI साथी" : "Policy RAG & Verified Fact IDs AI Partner"],
             ].map(([num, label]) => (
               <div key={num} className="cn-card" style={{ padding: "16px 18px" }}>
                 <span className="cn-step-pill" style={{ marginBottom: 8 }}>
@@ -483,7 +483,7 @@ export default function LandingSections({ hi }: { hi: boolean }) {
 
             <div style={{ display: "flex", gap: 12, flexWrap: "wrap" }}>
               <Link
-                href="/world"
+                href="/indore"
                 style={{
                   display: "inline-flex",
                   alignItems: "center",

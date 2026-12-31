@@ -262,14 +262,71 @@ export default function HowItWorksWalkthrough() {
               >
                 <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", width: "100%" }}>
                   <span className="cn-step-pill">{num}</span>
-                  <ArrowRight size={14} color="#1e4d3b" />
+                  <ArrowRight size={14} color="#194b38" />
                 </div>
-                <strong style={{ fontFamily: "var(--cn-serif)", fontSize: 19, color: "#183d30", marginTop: 4 }}>
+                <strong style={{ fontSize: 16.5, fontWeight: 600, letterSpacing: "-0.02em", color: "#0e1310", marginTop: 6 }}>
                   {title}
                 </strong>
-                <span style={{ fontSize: 12, color: "#535f5a" }}>{sub}</span>
+                <span style={{ fontSize: 12.5, color: "#425048" }}>{sub}</span>
               </button>
             ))}
+          </div>
+
+          {/* Global 5-Map Analysis Toggle — updates EVERY 3D map across this page */}
+          <div style={{ marginTop: 32 }}>
+            <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", flexWrap: "wrap", gap: 10, marginBottom: 10 }}>
+              <span className="cn-micro-eyebrow">Active Map Across All Modules</span>
+              <span style={{ fontSize: 12.5, color: "#425048" }}>
+                Analyzing: <strong style={{ color: "#194b38" }}>{twinMode === "indore" ? "Realistic Indore (OSM 6-Ward Twin)" : `Malwa-Nagar · ${meta.name}`}</strong>
+              </span>
+            </div>
+            <div
+              style={{
+                display: "grid",
+                gridTemplateColumns: "repeat(5, minmax(0, 1fr))",
+                border: "1px solid rgba(25, 75, 56, 0.12)",
+                borderRadius: 10,
+                overflow: "hidden",
+                background: "#ffffff",
+                boxShadow: "0 1px 2px rgba(14, 19, 16, 0.03)",
+              }}
+              role="tablist"
+              aria-label="Global map selector"
+            >
+              {THEMES.map(([id, lbl], idx) => {
+                const active = twinMode === "malwa" && theme === id;
+                return (
+                  <button
+                    key={`top-${id}`}
+                    type="button"
+                    role="tab"
+                    aria-selected={active}
+                    className={`cn-five-tab${active ? " active" : ""}`}
+                    onClick={() => {
+                      setTwinMode("malwa");
+                      setTheme(id);
+                    }}
+                  >
+                    <span className="cn-mono" style={{ fontSize: 10.5, fontWeight: 700, opacity: 0.78 }}>
+                      0{idx + 1}
+                    </span>
+                    <span>{lbl}</span>
+                  </button>
+                );
+              })}
+              <button
+                type="button"
+                role="tab"
+                aria-selected={twinMode === "indore"}
+                className={`cn-five-tab${twinMode === "indore" ? " active" : ""}`}
+                onClick={() => setTwinMode("indore")}
+              >
+                <span className="cn-mono" style={{ fontSize: 10.5, fontWeight: 700, opacity: 0.78 }}>
+                  05
+                </span>
+                <span>Realistic Indore</span>
+              </button>
+            </div>
           </div>
         </div>
       </section>
@@ -304,23 +361,73 @@ export default function HowItWorksWalkthrough() {
             <div className="cn-guide-grid">
               <div><strong>Malwa-Nagar:</strong> A safe practice city calibrated to real Indian Tier-3 town budgets, markets, and flood risks.</div>
               <div><strong>Indore Twin:</strong> Real streets, buildings, and moving traffic built from OpenStreetMap data to prove the approach works on real geography.</div>
-              <div><strong>4 Biome Chips:</strong> Re-skin the same simulation as City, Coastal, Beach, or Mountain to show adaptability across Indian regions.</div>
+              <div><strong>5 Map Tabs:</strong> Switch between City, Coastal, Beach, Mountain, or Realistic Indore directly above the map to compare biomes and real streets.</div>
             </div>
           </div>
 
-          <div style={{ display: "grid", gridTemplateColumns: "1.12fr 1fr", gap: 22 }} className="cn-grid-2-flex">
-            <div className="cn-map-box" style={{ height: 470 }}>
-              <div className="cn-theme-strip" style={{ top: 14, left: 14 }}>
-                {THEMES.map(([id, lbl]) => (
-                  <button key={id} type="button" className={theme === id ? "active" : ""} onClick={() => setTheme(id)}>
-                    {lbl}
-                  </button>
-                ))}
-              </div>
+          {/* 5-City selector strip ABOVE a bigger map stage (City, Coastal, Beach, Mountain, Realistic Indore) */}
+          <div
+            style={{
+              display: "grid",
+              gridTemplateColumns: "repeat(5, minmax(0, 1fr))",
+              border: "1px solid rgba(25, 75, 56, 0.2)",
+              borderRadius: 8,
+              overflow: "hidden",
+              background: "#fdfcfa",
+              marginBottom: 14,
+            }}
+            role="tablist"
+            aria-label="Five City Maps"
+          >
+            {THEMES.map(([id, lbl], idx) => {
+              const active = twinMode === "malwa" && theme === id;
+              return (
+                <button
+                  key={id}
+                  type="button"
+                  role="tab"
+                  aria-selected={active}
+                  className={`cn-five-tab${active ? " active" : ""}`}
+                  onClick={() => {
+                    setTwinMode("malwa");
+                    setTheme(id);
+                  }}
+                >
+                  <span className="cn-mono" style={{ fontSize: 10.5, fontWeight: 700, opacity: 0.78 }}>
+                    0{idx + 1}
+                  </span>
+                  <span>{lbl}</span>
+                </button>
+              );
+            })}
+            <button
+              type="button"
+              role="tab"
+              aria-selected={twinMode === "indore"}
+              className={`cn-five-tab${twinMode === "indore" ? " active" : ""}`}
+              onClick={() => setTwinMode("indore")}
+            >
+              <span className="cn-mono" style={{ fontSize: 10.5, fontWeight: 700, opacity: 0.78 }}>
+                05
+              </span>
+              <span>Realistic Indore</span>
+            </button>
+          </div>
+
+          <div style={{ display: "grid", gridTemplateColumns: "1.32fr 0.88fr", gap: 22 }} className="cn-grid-2-flex">
+            <div className="cn-map-box" style={{ height: 590, position: "relative" }}>
               <div className="cn-stage-pill sage" style={{ top: 14, right: 14 }}>
-                <Globe size={13} /> {twinMode === "indore" ? "Real Indore OSM Twin" : `Malwa-Nagar · ${meta.name}`}
+                <Globe size={13} /> {twinMode === "indore" ? "Real Indore · 6-Ward OSM Twin" : `Malwa-Nagar · ${meta.name}`}
               </div>
-              <ClonedCityMap snap={m1Bundle.snap} camera={selectedWard} theme={theme} expanded showPins showZoom />
+              {twinMode === "indore" ? (
+                <iframe
+                  src="/indore"
+                  title="Realistic Indore 6-Ward Digital Twin"
+                  style={{ width: "100%", height: "100%", border: 0, display: "block", background: "#faf8f5" }}
+                />
+              ) : (
+                <ClonedCityMap snap={m1Bundle.snap} camera={selectedWard} theme={theme} expanded showPins showZoom />
+              )}
             </div>
 
             <div style={{ display: "flex", flexDirection: "column", gap: 10 }}>
@@ -564,11 +671,19 @@ export default function HowItWorksWalkthrough() {
               </div>
             </div>
 
-            <div className="cn-map-box" style={{ height: 390 }}>
+            <div className="cn-map-box" style={{ height: 420 }}>
               <div className={`cn-stage-pill ${m3Bundle.align.preGadStatus === "BLOCKED_CLASH" ? "bad" : "good"}`} style={{ top: 14, right: 14 }}>
                 {m3Bundle.align.preGadStatus === "BLOCKED_CLASH" ? <ShieldAlert size={13} /> : <CheckCircle2 size={13} />} Pre-GAD · {m3Bundle.align.preGadStatus.replaceAll("_", " ")}
               </div>
-              <ClonedCityMap snap={m3Bundle.snap} camera={m3Bundle.camera} theme="city" expanded showPins showZoom />
+              {twinMode === "indore" ? (
+                <iframe
+                  src="/indore"
+                  title="Realistic Indore Alignment View"
+                  style={{ width: "100%", height: "100%", border: 0, display: "block", background: "#faf8f5" }}
+                />
+              ) : (
+                <ClonedCityMap snap={m3Bundle.snap} camera={m3Bundle.camera} theme={theme} expanded showPins showZoom />
+              )}
               <div className="cn-stage-pill" style={{ bottom: 14, left: 14, fontSize: 11 }}>
                 <MousePointer2 size={12} /> Exit road load: <strong>{(m3Bundle.audit.spilloverWarning.w2ToW1Vc * 100).toFixed(0)}%</strong>
               </div>
@@ -641,25 +756,35 @@ export default function HowItWorksWalkthrough() {
               </div>
             </div>
 
-            <div className="cn-map-box" style={{ height: 460 }}>
-              <ClonedCityMap snap={m4Bundle.snap} camera="City" theme="city" expanded showPins showZoom />
-              <div style={{ position: "absolute", right: 12, bottom: 12, zIndex: 10, padding: 8, borderRadius: 14, background: "rgba(255,255,255,0.92)", backdropFilter: "blur(12px)", border: "1px solid #e2ddd3" }}>
-                <svg viewBox="90 60 620 570" width="88" aria-label="Live choropleth minimap">
-                  <rect x="90" y="60" width="620" height="570" rx="18" fill={THEME_META.city.palette.land} opacity="0.45" />
-                  <path d={THEME_META.city.minimapWaterPath} fill="none" stroke={THEME_META.city.palette.waterStroke} strokeWidth={THEME_META.city.minimapWaterWidth} />
-                  {Object.entries(paths).map(([id, ps]) =>
-                    id === "e_w3_w2" && m4Bundle.snap.bridges.siteA !== "active" ? null : (
-                      <polyline key={id} points={ps.join(" ")} fill="none" stroke={THEME_META.city.palette.road} strokeWidth="11" />
-                    ),
-                  )}
-                  {m4Bundle.snap.wards.map((w, i) => (
-                    <g key={w.id} transform={`translate(${centers[i]})`}>
-                      <circle r="56" fill={color(w.choroplethIntensity)} />
-                      <text y={18} fill="white" textAnchor="middle" fontSize="50">{w.id}</text>
-                    </g>
-                  ))}
-                </svg>
-              </div>
+            <div className="cn-map-box" style={{ height: 480 }}>
+              {twinMode === "indore" ? (
+                <iframe
+                  src="/indore"
+                  title="Realistic Indore Spatial Lens View"
+                  style={{ width: "100%", height: "100%", border: 0, display: "block", background: "#faf8f5" }}
+                />
+              ) : (
+                <>
+                  <ClonedCityMap snap={m4Bundle.snap} camera="City" theme={theme} expanded showPins showZoom />
+                  <div style={{ position: "absolute", right: 12, bottom: 12, zIndex: 10, padding: 8, borderRadius: 10, background: "rgba(255,255,255,0.92)", backdropFilter: "blur(12px)", border: "1px solid rgba(25,75,56,0.12)" }}>
+                    <svg viewBox="90 60 620 570" width="88" aria-label="Live choropleth minimap">
+                      <rect x="90" y="60" width="620" height="570" rx="18" fill={THEME_META[theme].palette.land} opacity="0.45" />
+                      <path d={THEME_META[theme].minimapWaterPath} fill="none" stroke={THEME_META[theme].palette.waterStroke} strokeWidth={THEME_META[theme].minimapWaterWidth} />
+                      {Object.entries(paths).map(([id, ps]) =>
+                        id === "e_w3_w2" && m4Bundle.snap.bridges.siteA !== "active" ? null : (
+                          <polyline key={id} points={ps.join(" ")} fill="none" stroke={THEME_META[theme].palette.road} strokeWidth="11" />
+                        ),
+                      )}
+                      {m4Bundle.snap.wards.map((w, i) => (
+                        <g key={w.id} transform={`translate(${centers[i]})`}>
+                          <circle r="56" fill={color(w.choroplethIntensity)} />
+                          <text y={18} fill="white" textAnchor="middle" fontSize="50">{w.id}</text>
+                        </g>
+                      ))}
+                    </svg>
+                  </div>
+                </>
+              )}
             </div>
           </div>
         </div>
@@ -838,7 +963,7 @@ export default function HowItWorksWalkthrough() {
               <Link href="/math-rag" className="cn-cta-outline">
                 Explore Math &amp; RAG <ArrowRight size={14} />
               </Link>
-              <Link href="/world" className="cn-cta">
+              <Link href="/indore" className="cn-cta">
                 <Sparkles size={14} /> Enter City World <ArrowRight size={15} />
               </Link>
             </div>

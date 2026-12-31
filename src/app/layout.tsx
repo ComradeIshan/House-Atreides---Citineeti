@@ -1,6 +1,7 @@
 import "@fontsource-variable/noto-sans-devanagari/index.css";
 import "@fontsource-variable/inter/index.css";
 import "./globals.css";
+import SiteMotion from "@/components/SiteMotion";
 export const metadata = {
   title: "CitiNeeti · Malwa-Nagar",
   description:
@@ -9,7 +10,10 @@ export const metadata = {
 export default function Layout({ children }: { children: React.ReactNode }) {
   return (
     <html lang="en">
-      <body>{children}</body>
+      <body>
+        <SiteMotion />
+        {children}
+      </body>
     </html>
   );
 }

@@ -1,4 +1,8 @@
-import { utility, type ConstructionState } from './constructionTypes';
+import { utility, type ConstructionState, type Suggestion } from './constructionTypes';
+import {
+  highlightSuggestion,
+  disposeSuggestionHighlights,
+} from './suggestionEngine';
 import * as T from "three";
 import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
 import type { WardId } from "../engine/types";
@@ -99,7 +103,11 @@ export function createMap(
 
   const world = renderer ? createIndoreScene(city, sim) : undefined;
   const structures = new T.Group();
+  const suggestionGroup = new T.Group();
+  const suggestionMaterials = new Map<string, T.MeshStandardMaterial>();
+  let renderedSuggestionKey = "";
   world?.scene.add(structures);
+  world?.scene.add(suggestionGroup);
   if (renderer) host.append(renderer.domElement);
   host.append(canvas);
 
@@ -402,6 +410,56 @@ export function createMap(
       ctx.fillStyle = "white";
       ctx.fillText(i ? "B" : "A", x, y + 4);
     });
+
+    // Suggestion overlay lines and pill markers (works in both WebGL and 2D fallback)
+    if (
+      state.construction?.showingSuggestions &&
+      state.construction.suggestions.length > 0
+    ) {
+      ctx.save();
+      ctx.font = "700 10px Inter Variable, Arial, sans-serif";
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      for (const sug of state.construction.suggestions) {
+        const pa = g.points[sug.startVertex];
+        const pb = g.points[sug.endVertex];
+        if (!pa || !pb) continue;
+        const sa = screen(pa, 6);
+        const sb = screen(pb, 6);
+        if (
+          !sa.every(Number.isFinite) ||
+          !sb.every(Number.isFinite) ||
+          vector.z > 1
+        )
+          continue;
+        const color =
+          sug.priority === "high"
+            ? "#d93829"
+            : sug.priority === "medium"
+              ? "#d97b0d"
+              : "#168474";
+        ctx.setLineDash([6, 4]);
+        ctx.strokeStyle = color;
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        ctx.moveTo(sa[0], sa[1]);
+        ctx.lineTo(sb[0], sb[1]);
+        ctx.stroke();
+        ctx.setLineDash([]);
+
+        const mx = (sa[0] + sb[0]) * 0.5;
+        const my = (sa[1] + sb[1]) * 0.5;
+        if (mx < 30 || mx > w - 30 || my < 20 || my > h - 20) continue;
+        const tag = sug.type.replace("_", " ").toUpperCase();
+        const tw = ctx.measureText(tag).width + 12;
+        roundedRect(mx - tw / 2, my - 9, tw, 18, 9);
+        ctx.fillStyle = color;
+        ctx.fill();
+        ctx.fillStyle = "#ffffff";
+        ctx.fillText(tag, mx, my + 0.5);
+      }
+      ctx.restore();
+    }
   }
 
   function animate(now: number) {
@@ -600,6 +658,20 @@ export function createMap(
       const position = new T.Vector3(0.3, 0.85, 0.6).normalize().multiplyScalar(distance).add(target);
       camGoal = { target, position };
     },
+    focusSuggestion(suggestion: Suggestion) {
+      const pa = g.points[suggestion.startVertex];
+      const pb = g.points[suggestion.endVertex];
+      if (!pa || !pb) return;
+      const bounds = new T.Box3(
+        new T.Vector3(Math.min(pa[0], pb[0]), 0, Math.min(pa[1], pb[1])),
+        new T.Vector3(Math.max(pa[0], pb[0]), 12, Math.max(pa[1], pb[1])),
+      );
+      const target = bounds.getCenter(new T.Vector3());
+      const size = bounds.getSize(new T.Vector3());
+      const distance = Math.max(180, size.length() * 1.8 / Math.min(1, camera.aspect));
+      const position = new T.Vector3(0.3, 0.85, 0.6).normalize().multiplyScalar(distance).add(target);
+      camGoal = { target, position };
+    },
     places: [...labels.keys()],
     fallback: !renderer,
     get sim() { return sim; },
@@ -635,6 +707,24 @@ export function createMap(
           root.visible = item === plan.preview || (!!next.network && (!utility(item.type) || plan.underground));
           structures.add(root);
         }
+        const nextSugKey =
+          plan?.showingSuggestions && plan.suggestions.length > 0
+            ? plan.suggestions.map((item) => item.id).join("|")
+            : "";
+        if (nextSugKey !== renderedSuggestionKey) {
+          while (suggestionGroup.children.length > 0) {
+            const child = suggestionGroup.children[0] as T.Group;
+            disposeSuggestionHighlights(child, suggestionMaterials, true);
+          }
+          renderedSuggestionKey = nextSugKey;
+          if (world && plan?.showingSuggestions && plan.suggestions.length > 0) {
+            for (const sug of plan.suggestions) {
+              suggestionGroup.add(
+                highlightSuggestion(null, sug, g, suggestionMaterials),
+              );
+            }
+          }
+        }
       }
       state = next;
       canvas.style.cursor = state.picking ? "crosshair" : "grab";
@@ -644,6 +734,12 @@ export function createMap(
       observer.disconnect();
       controls.dispose();
       cancelAnimationFrame(rafId);
+      while (suggestionGroup.children.length > 0) {
+        const child = suggestionGroup.children[0] as T.Group;
+        disposeSuggestionHighlights(child, suggestionMaterials, true);
+      }
+      suggestionMaterials.forEach((m) => m.dispose());
+      suggestionMaterials.clear();
       structures.clear();
       world?.dispose();
       renderer?.dispose();
