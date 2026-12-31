@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useState } from "react";
-import { Sparkles, Camera } from "lucide-react";
+import { Sparkles, Camera, Sigma } from "lucide-react";
+import MathRagDrawer from "@/components/cockpit/MathRagDrawer";
 import CityProvider, {
   base as initialBaseline,
   useCity,
@@ -181,18 +182,31 @@ function Cockpit() {
                   </button>
                 ))}
               </div>
-              <button
-                className="cta"
-                onClick={() => set({ drawer: "audit", playing: false })}
-              >
-                <Sparkles />
-                Audit with AI
-              </button>
+              <div className="flex shrink-0 items-center gap-1.5 whitespace-nowrap">
+                <button
+                  id="math-rag-toggle"
+                  aria-controls="math-rag"
+                  aria-expanded={drawer === "math"}
+                  onClick={() =>
+                    set({ drawer: drawer === "math" ? "" : "math" })
+                  }
+                  className="flex items-center gap-1 rounded-full border border-[#1E4D3B]/25 bg-[#F5F3EE] px-2.5 py-2 font-semibold text-[#1E4D3B] hover:bg-emerald-50 aria-expanded:bg-[#1E4D3B] aria-expanded:text-white"
+                >
+                  <Sigma aria-hidden /> Math &amp; RAG
+                </button>
+                <button
+                  className="cta"
+                  onClick={() => set({ drawer: "audit", playing: false })}
+                >
+                  <Sparkles />
+                  Audit with AI
+                </button>
+              </div>
             </>
           )}
         </header>
         <div className="fine">{disclaimer}</div>
-        <div className="stage">
+        <div className="stage relative">
           {!intro && <LeftControlRail />}
           <section
             className="viewport @container"
@@ -272,9 +286,10 @@ function Cockpit() {
               <TemporalPainPoints />
             </div>
           )}
+          {drawer === "math" && <MathRagDrawer />}
         </div>
         {!intro && <TimelineDock />}
-        {drawer && <AiPartnerSidebar />}
+        {drawer && drawer !== "math" && <AiPartnerSidebar />}
       </main>
       {!intro && <MoneyHumanLedger />}
     </>
