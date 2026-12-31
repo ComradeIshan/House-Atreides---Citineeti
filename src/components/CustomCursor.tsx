@@ -93,7 +93,7 @@ export default function CustomCursor() {
           !!elementUnderCursor.closest("a") ||
           !!elementUnderCursor.closest("button");
 
-        setIsHovering(isInteractive);
+        setIsHovering(!!isInteractive);
 
         // Get background color and set contrasting cursor color
         const bgColor = getElementColor(elementUnderCursor);
