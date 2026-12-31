@@ -1,3 +1,4 @@
+import { updateVehicleElevation } from './trafficIntegration';
 import type { Point, Way } from "./geo";
 import { level, type Graph } from "./network";
 import type { WardId } from "../engine/types";
@@ -199,6 +200,7 @@ export type TrafficSignal = {
 };
 
 export type Vehicle = {
+  pitch?: number;
   id: number;
   kind: VehicleKind;
   color: number;
@@ -415,8 +417,8 @@ export class IndoreSimulation {
         bz: b[1],
         tx: dx / length,
         tz: dz / length,
-        length,
-        elevation: roadElevation(e.way.t),
+        length: e.alignment ? e.length : length,
+        elevation: e.alignment?.[0].y ?? e.surfaceY ?? roadElevation(e.way.t),
         halfWidth: roadHalfWidth(e.way.t, e.lanes),
         oneWay,
         major: isMajorWay(e.way.t),
@@ -520,8 +522,8 @@ export class IndoreSimulation {
         p[1] > fz1 - 60
       )
         continue;
-      const ins = this.inEdges[node];
-      const outs = this.outEdges[node];
+      const ins = this.inEdges[node].filter(i => !this.graph.edges[i].alignment);
+      const outs = this.outEdges[node].filter(i => !this.graph.edges[i].alignment);
       if (ins.length < 2 || ins.length + outs.length < 4) continue;
       const distinctWays = new Set<string>();
       let maxRank = 0;
@@ -576,7 +578,7 @@ export class IndoreSimulation {
       }
       if (tooClose) continue;
 
-      const ins = this.inEdges[c.node];
+      const ins = this.inEdges[c.node].filter(i => !this.graph.edges[i].alignment);
       if (ins.length < 2) continue;
       // Dominant incoming direction sets phase 0 axis (axis-aligned modulo PI)
       const refEdge =
@@ -782,7 +784,7 @@ export class IndoreSimulation {
     for (const eg of this.edgeGeoms) {
       if (eg.rank < 1 && !eg.major) continue;
       if (eg.length < 10) continue;
-      if (Math.abs(eg.elevation - 0.35) > 1.5) continue; // skip elevated flyovers
+      if (this.graph.edges[eg.index].alignment || Math.abs(eg.elevation - 0.35) > 1.5) continue; // skip elevated flyovers
       const mx = (eg.ax + eg.bx) * 0.5;
       const mz = (eg.az + eg.bz) * 0.5;
       if (mx < fx0 || mx > fx1 || mz < fz0 || mz > fz1) continue;
@@ -859,6 +861,7 @@ export class IndoreSimulation {
   private laneOffsetFor(eg: EdgeGeom, lane: number, kind: VehicleKind): number {
     // One-way roads use full width centered; two-way roads keep strictly LEFT of center!
     const spec = VEHICLE_SPECS[kind];
+    if (this.graph.edges[eg.index].alignment) return eg.oneWay ? 0 : (eg.lanesPerDir - lane - 0.5) * 3.5;
     if (eg.oneWay) {
       if (eg.lanesPerDir >= 2) {
         const spread = Math.max(0.9, eg.halfWidth - spec.width * 0.65);
@@ -915,6 +918,9 @@ export class IndoreSimulation {
   }
 
   private placeVehicleOnEdge(v: Vehicle, eg: EdgeGeom) {
+    const edge = this.graph.edges[eg.index];
+    if (edge.alignment) return updateVehicleElevation(v, edge);
+    v.pitch = 0;
     const ln = leftNormal(eg.tx, eg.tz);
     v.x = eg.ax + eg.tx * v.s + ln[0] * v.laneOffset;
     v.z = eg.az + eg.tz * v.s + ln[1] * v.laneOffset;
@@ -1258,7 +1264,8 @@ export class IndoreSimulation {
       v.laneOffset += (v.targetLaneOffset - v.laneOffset) * Math.min(1, dt * 3);
 
       // Advance onto next edge when reaching end
-      if (v.s >= eg.length - Math.min(2.2, eg.length * 0.15)) {
+      const continuous = this.graph.edges[v.edge].alignment && eg.wayId === nextEg.wayId;
+      if (v.s >= eg.length - (continuous ? 0 : Math.min(2.2, eg.length * 0.15))) {
         const nextIdx = v.nextEdge >= 0 ? v.nextEdge : this.chooseNextEdge(v, v.edge);
         if (nextIdx >= 0) {
           const oldList = this.edgeVehicleLists[v.edge];
@@ -1271,7 +1278,7 @@ export class IndoreSimulation {
           v.prevEdge = v.edge;
           v.edge = nextIdx;
           const nextEg2 = this.edgeGeoms[nextIdx];
-          v.lane =
+          if (!continuous) v.lane =
             nextEg2.lanesPerDir >= 2 &&
             (v.kind === "car" || (v.kind === "two_wheeler" && this.rng() > 0.5))
               ? v.lane
@@ -1286,8 +1293,9 @@ export class IndoreSimulation {
           this.edgeVehicleLists[nextIdx].push(vi);
           v.nextEdge = this.chooseNextEdge(v, nextIdx);
 
-          if (turnAngle > 0.35 && chord > 1.8 && chord < 28) {
+          if (!continuous && turnAngle > 0.35 && chord > 1.8 && chord < 28) {
             // Smooth quadratic Bezier turn through the intersection center
+            v.pitch = 0;
             v.turnProgress = 0;
             v.turnStartX = startX;
             v.turnStartZ = startZ;

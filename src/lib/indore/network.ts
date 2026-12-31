@@ -1,5 +1,7 @@
 ﻿import { distance, type Point, type Way, type Tags } from "./geo";
 export type Edge = {
+  alignment?: import('three').Vector3[];
+  surfaceY?: number;
   from: number;
   to: number;
   length: number;
@@ -33,7 +35,7 @@ export function parameters(t: Tags) {
 }
 // Largest mutually reachable component for fixed demand and snapping.
 // Iterative Kosaraju avoids recursion on long road chains.
-function component(n: number, edges: Edge[]) {
+export function component(n: number, edges: Edge[]) {
   const out = Array.from({ length: n }, () => [] as number[]),
     rev = out.map(() => [] as number[]);
   for (const e of edges) {

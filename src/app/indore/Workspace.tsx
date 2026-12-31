@@ -1,10 +1,13 @@
 "use client";
-import { useState, useEffect, useMemo, useRef, useCallback } from "react";
-import { ArrowLeft, MapPin, RotateCcw, Waypoints } from "lucide-react";
+import { useSyncExternalStore, useState, useEffect, useMemo, useRef, useCallback } from "react";
+import { ArrowLeft, MapPin } from "lucide-react";
 import type { WardId } from "@/lib/engine/types";
 import type { City } from "@/lib/indore/geo";
 import { network, type Graph } from "@/lib/indore/network";
-import { scenario, terminals } from "@/lib/indore/scenario";
+import { ConstructionManager } from "@/lib/indore/constructionManager";
+import { integrateIntoNetwork } from "@/lib/indore/trafficIntegration";
+import InfrastructureConstructionPanel from "./InfrastructureConstructionPanel";
+import { terminals } from "@/lib/indore/scenario";
 import { assign, type Result } from "@/lib/indore/traffic";
 import { createMap } from "@/lib/indore/map";
 import {
@@ -77,10 +80,19 @@ function Study({ city }: { city: City }) {
   const map = useRef<ReturnType<typeof createMap> | null>(null);
 
   const [ready, setReady] = useState(false);
-  const [points, setPoints] = useState<number[]>([]);
-  const [picking, setPicking] = useState(false);
-  const [warning, setWarning] = useState("");
+  const manager = useMemo(() => new ConstructionManager(g, city), [g, city]);
+  const plan = useSyncExternalStore(manager.subscribe, manager.getState, manager.getState);
+  const points = useMemo(() => [plan.startPoint, plan.endPoint].filter((id): id is number => id !== null), [plan.startPoint, plan.endPoint]);
+  const picking = plan.phase === "selecting_start" || plan.phase === "selecting_end";
   const [layer, setLayer] = useState("Streets");
+  const focusPreview = useCallback(() => {
+    const item = manager.getState().preview;
+    if (item) {
+      setCinematic(false);
+      map.current?.focusStructure(item.geometry.bounds);
+    }
+  }, [manager]);
+  const showWorks = useCallback(() => setLayer("Streets"), []);
   const [labels, setLabels] = useState(true);
 
   const [panelTab, setPanelTab] = useState<"wards" | "sim" | "bridge" | "infra">("wards");
@@ -107,7 +119,6 @@ function Study({ city }: { city: City }) {
   const [infraType, setInfraType] = useState<InfrastructureType | null>(null);
 
   const [settings, setSettings] = useState({
-    lanes: 1,
     capacity: 900,
     speed: 50,
     demand: 12000,
@@ -121,40 +132,25 @@ function Study({ city }: { city: City }) {
   const { demand } = settings;
   const base = useMemo(() => assign(g, ids, demand), [g, ids, demand]);
   const alt = useMemo(
-    () =>
-      points.length === 2 ? scenario(g, points[0], points[1], settings) : null,
-    [g, points, settings],
+    () => plan.built.some(p => !["pipeline", "drainage", "footbridge"].includes(p.type))
+      ? integrateIntoNetwork(g, plan.built, settings) : null,
+    [g, plan.built, settings],
   );
   const result = useMemo(
     () => (alt ? assign(alt, ids, demand) : null),
     [alt, ids, demand],
   );
 
-  const pick = useRef<(id: number) => void>(() => {});
   useEffect(() => {
-    pick.current = (id) => {
-      if (id < 0 || points.includes(id)) {
-        setWarning(
-          "Choose a distinct road vertex within 100 m on the connected network.",
-        );
-        return;
-      }
-      setWarning("");
-      setPoints([...points, id]);
-      if (points.length === 1) {
-        setPicking(false);
-        setLayer("Proposal");
-        setVisualMode("city");
-      }
-    };
-  }, [points]);
+    if (panelTab !== "bridge" && plan.mode) manager.cancelConstruction();
+  }, [panelTab, plan.mode, manager]);
 
   useEffect(() => {
     const m = createMap(
       host.current!,
       city,
       g,
-      (id) => pick.current(id),
+      (id) => manager.onMapClick(id),
       setStats,
       () => setCinematic(false),
       (wardId) => {
@@ -165,14 +161,17 @@ function Study({ city }: { city: City }) {
     map.current = m;
     setReady(true);
     return () => {
+      manager.dispose();
       m.dispose();
       map.current = null;
     };
-  }, [city, g]);
+  }, [city, g, manager]);
 
   useEffect(
     () =>
       map.current?.update({
+        construction: plan,
+        network: layer === 'Baseline' || !plan.built.length ? undefined : alt ?? g,
         points,
         picking,
         labels,
@@ -192,6 +191,8 @@ function Study({ city }: { city: City }) {
               : base,
       }),
     [
+      plan,
+      alt,
       points,
       picking,
       labels,
@@ -238,21 +239,6 @@ function Study({ city }: { city: City }) {
   }, []);
 
   const fallback = map.current?.fallback;
-  const bridge = result
-    ? result.flow[g.edges.length] + result.flow[g.edges.length + 1]
-    : 0;
-
-  function reset(start: boolean) {
-    setPicking(start);
-    setPoints([]);
-    setWarning("");
-    setLayer(start ? "Baseline" : "Streets");
-    if (start) {
-      setPanelTab("bridge");
-      setVisualMode("city");
-    }
-  }
-
   return (
     <div className={s.grid}>
       <section className={s.map} aria-label="Indore map">
@@ -382,7 +368,7 @@ function Study({ city }: { city: City }) {
               ? "Traffic simulation"
               : panelTab === "infra"
                 ? "Infrastructure"
-                : "Bridge study"}
+                : "Construction study"}
         </h1>
         <div
           className={s.tabs}
@@ -412,7 +398,7 @@ function Study({ city }: { city: City }) {
             aria-pressed={panelTab === "bridge"}
             onClick={() => setPanelTab("bridge")}
           >
-            Bridge
+            Build
           </button>
           <button
             role="tab"
@@ -477,39 +463,15 @@ function Study({ city }: { city: City }) {
               Illustrative traffic only. No measured demand, engineering
               assessment or clearances.
             </p>
-            <div className={s.actions}>
-              <button
-                className={s.primary}
-                disabled={picking}
-                onClick={() => reset(true)}
-              >
-                <Waypoints size={16} />
-                {picking
-                  ? "Selecting " + (points.length ? "B" : "A")
-                  : alt
-                    ? "Redraw bridge"
-                    : "Draw bridge"}
-              </button>
-              {(picking || alt) && (
-                <button onClick={() => reset(false)}>
-                  <RotateCcw size={15} />
-                  Clear
-                </button>
-              )}
-            </div>
-            {warning && <p role="alert">{warning}</p>}
-            {alt && (
-              <strong style={{ color: "#5842bd" }}>
-                A → B · {alt.edges.at(-1)!.length.toFixed(1)} m straight span
-              </strong>
-            )}
+            <InfrastructureConstructionPanel manager={manager} plan={plan}
+              onFocus={focusPreview} onShow={showWorks} />
+            <h2>Traffic assumptions</h2>
             <form
               key={JSON.stringify(settings)}
               onSubmit={(e) => {
                 e.preventDefault();
                 const f = new FormData(e.currentTarget);
                 setSettings({
-                  lanes: Number(f.get("lanes")),
                   capacity: Number(f.get("capacity")),
                   speed: Number(f.get("speed")),
                   demand: Number(f.get("demand")),
@@ -520,7 +482,6 @@ function Study({ city }: { city: City }) {
                 [
                   ["demand", "Total trips/h", 100000],
                   ["speed", "Speed (km/h)", 150],
-                  ["lanes", "Lanes each way", 10],
                   ["capacity", "Trips/h per lane", 5000],
                 ] as const
               ).map(([k, label, max]) => (
@@ -539,14 +500,11 @@ function Study({ city }: { city: City }) {
               <button>Apply assumptions</button>
             </form>
             <Comparison g={g} alt={alt} base={base} result={result} />
-            {result && (
-              <p>
-                Bridge use in both directions totals{" "}
-                <b>{Math.round(bridge)} trips/h</b> (
-                {((100 * bridge) / demand).toFixed(1)}% of demand). Other routes
-                carry {Math.round(demand - bridge)} trips/h.
-              </p>
-            )}
+            {result && alt && plan.built.map((item, i) => {
+              if (item.type !== "bridge") return null;
+              const trips = alt.edges.reduce((n, e, j) => e.way.id === item.id && e.segment === 0 ? n + result.flow[j] : n, 0);
+              return <p key={item.id}>Bridge {i + 1} · <b>{Math.round(trips)} trips/h</b> ({(100 * trips / demand).toFixed(1)}% of demand)</p>;
+            })}
           </>
         )}
         <details>

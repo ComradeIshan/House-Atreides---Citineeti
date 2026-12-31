@@ -1748,7 +1748,7 @@ export function createIndoreScene(
                   ? 0.52
                   : 0.56;
         DUMMY.position.set(v.x, v.y + bodyY, v.z);
-        DUMMY.rotation.set(0, v.heading, 0);
+        DUMMY.rotation.set(v.pitch ?? 0, v.heading, 0, 'YXZ');
         DUMMY.scale.set(1, 1, 1);
         DUMMY.updateMatrix();
         grp.body.setMatrixAt(idx, DUMMY.matrix);
@@ -1768,7 +1768,8 @@ export function createIndoreScene(
           } else {
             DUMMY2.position.set(v.x, v.y + 2.02, v.z);
           }
-          DUMMY2.rotation.set(0, v.heading, 0);
+          if (v.pitch) DUMMY2.position.y -= Math.sin(v.pitch) * ((DUMMY2.position.x - v.x) * sinH + (DUMMY2.position.z - v.z) * cosH);
+          DUMMY2.rotation.copy(DUMMY.rotation);
           DUMMY2.scale.set(1, 1, 1);
           DUMMY2.updateMatrix();
           grp.cabin.setMatrixAt(idx, DUMMY2.matrix);
@@ -1789,7 +1790,8 @@ export function createIndoreScene(
                       : 0.98;
           const bY = v.kind === "bus" || v.kind === "truck" ? 0.95 : 0.62;
           DUMMY2.position.set(v.x - sinH * backOff, v.y + bY, v.z - cosH * backOff);
-          DUMMY2.rotation.set(0, v.heading, 0);
+          if (v.pitch) DUMMY2.position.y -= Math.sin(v.pitch) * ((DUMMY2.position.x - v.x) * sinH + (DUMMY2.position.z - v.z) * cosH);
+          DUMMY2.rotation.copy(DUMMY.rotation);
           DUMMY2.scale.set(1, 1, 1);
           DUMMY2.updateMatrix();
           grp.brake.setMatrixAt(idx, DUMMY2.matrix);
