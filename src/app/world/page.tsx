@@ -89,10 +89,9 @@ function Cockpit() {
         <header>
           <Brand />
           {!intro && (
-            <button
-              type="button"
-              className="world-tour-btn"
-              onClick={() => B(0)}
+            <a
+              href="/indore"
+              className="world-tour-btn world-indore-pulse"
               style={{
                 whiteSpace: "nowrap",
                 fontSize: 12,
@@ -101,10 +100,12 @@ function Cockpit() {
                 border: "1px solid rgba(25, 75, 56, 0.22)",
                 background: "transparent",
                 color: "#194b38",
+                textDecoration: "none",
+                display: "inline-block",
               }}
             >
-              Tour
-            </button>
+              Indore
+            </a>
           )}
           {intro ? (
             <button className="cta" onClick={() => B(beats.length)}>

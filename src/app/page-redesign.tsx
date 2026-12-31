@@ -499,7 +499,7 @@ export default function HomeRedesign() {
           routes={routes}
           langLabel={h ? "EN / हिं" : "हिं / EN"}
           onLangToggle={() => setH((v) => !v)}
-          ctaHref="/indore"
+          ctaHref="/world"
           ctaLabel={h ? "शहर में प्रवेश करें" : "Enter City World"}
         />
 
@@ -528,7 +528,7 @@ export default function HomeRedesign() {
               </p>
 
               <div className="inst-hero-classic-actions">
-                <a href="/indore" className="inst-btn inst-btn-primary">
+                <a href="/world" className="inst-btn inst-btn-primary">
                   <span className="inst-btn-label">
                     {h ? "शहर में प्रवेश करें" : "Enter City World"}
                   </span>
@@ -598,17 +598,23 @@ export default function HomeRedesign() {
             <div className="inst-map-tabs" role="tablist" aria-label="Five City Maps">
               {MAP_OPTIONS.map((m) => {
                 const active = m.id === activeMap;
+                const isIndore = m.id === "indore";
                 return (
                   <button
                     key={m.id}
                     type="button"
                     role="tab"
                     aria-selected={active}
-                    className={`inst-map-tab${active ? " is-active" : ""}`}
+                    className={`inst-map-tab${active ? " is-active" : ""}${isIndore ? " is-highlighted" : ""}`}
                     onClick={() => handleSelectMap(m.id)}
                   >
                     <span className="inst-map-tab-idx">{m.index}</span>
                     <span className="inst-map-tab-label">{h ? m.hi : m.en}</span>
+                    {isIndore && (
+                      <span className="inst-map-tab-badge">
+                        {h ? "वास्तविक डेटा" : "REAL DATA"}
+                      </span>
+                    )}
                   </button>
                 );
               })}
@@ -867,7 +873,7 @@ export default function HomeRedesign() {
                 </h2>
               </div>
               <div className="inst-closing-actions">
-                <a href="/indore" className="inst-btn inst-btn-primary">
+                <a href="/world" className="inst-btn inst-btn-primary">
                   <span className="inst-btn-label">
                     {h ? "शहर में प्रवेश करें" : "Enter City World"}
                   </span>

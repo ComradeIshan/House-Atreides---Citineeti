@@ -1803,6 +1803,101 @@ body {
 
 
 /* Exact CitiNeeti wordmark & display font unified across /world & #ledger */
+
+/* Map Tab Badge for Indore "Real Data" Highlight */
+.inst-map-tab {
+  position: relative;
+}
+
+.inst-map-tab.is-highlighted {
+  background: linear-gradient(135deg, rgba(30, 77, 59, 0.03), rgba(180, 127, 67, 0.03));
+  border-color: rgba(180, 127, 67, 0.25) !important;
+}
+
+.inst-map-tab.is-highlighted.is-active {
+  background: linear-gradient(135deg, rgba(30, 77, 59, 0.08), rgba(180, 127, 67, 0.05));
+  border-color: var(--green) !important;
+  box-shadow: 0 4px 16px rgba(180, 127, 67, 0.15);
+}
+
+.inst-map-tab-badge {
+  position: absolute;
+  top: -8px;
+  right: -8px;
+  background: linear-gradient(135deg, #c9a961, #b47f43);
+  color: #ffffff;
+  font-size: 9px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  padding: 3px 8px;
+  border-radius: 10px;
+  text-transform: uppercase;
+  box-shadow: 0 2px 8px rgba(180, 127, 67, 0.4);
+  animation: inst-badge-pulse 2s ease-in-out infinite;
+}
+
+@keyframes inst-badge-pulse {
+  0%, 100% {
+    transform: scale(1);
+    box-shadow: 0 2px 8px rgba(180, 127, 67, 0.4);
+  }
+  50% {
+    transform: scale(1.05);
+    box-shadow: 0 4px 12px rgba(180, 127, 67, 0.6);
+  }
+}
+
+.inst-map-tab:hover .inst-map-tab-badge {
+  transform: scale(1.08);
+  box-shadow: 0 4px 14px rgba(180, 127, 67, 0.65);
+}
+
+/* Indore CTA Button Continuous Pulse Animation */
+.cn-pnav-bar .cn-pnav-cta {
+  animation: indore-cta-pulse 2s ease-in-out infinite;
+}
+
+/* World Page Indore Button Pulse */
+.world-indore-pulse {
+  animation: indore-cta-pulse 2s ease-in-out infinite;
+}
+
+@keyframes indore-cta-pulse {
+  0%, 100% {
+    transform: scale(1);
+    box-shadow: 0 4px 16px rgba(25, 75, 56, 0.25);
+  }
+  50% {
+    transform: scale(1.03);
+    box-shadow: 0 8px 24px rgba(25, 75, 56, 0.4);
+  }
+}
+
+.cn-pnav-bar .cn-pnav-cta:hover,
+.world-indore-pulse:hover {
+  animation: none;
+  background: #faf8f5;
+  border-color: #194b38;
+  color: #194b38 !important;
+  transform: translateY(-1px) !important;
+  box-shadow: 0 8px 20px -12px rgba(25, 75, 56, 0.35);
+}
+
+.cn-pnav-bar .cn-pnav-cta:active,
+.world-indore-pulse:active {
+  transform: scale(0.97) !important;
+  animation: none;
+}
+
+/* Mobile adjustments */
+@media (max-width: 768px) {
+  .inst-map-tab-badge {
+    font-size: 8px;
+    padding: 2px 6px;
+    top: -6px;
+    right: -6px;
+  }
+}
 #world .brand {
   font-family: "Instrument Serif", Georgia, "Times New Roman", serif;
   font-weight: 600;

@@ -322,7 +322,7 @@ export default function MarketingNavbar({
   };
 
   const resolvedCta =
-    ctaLabel ?? (isHi ? "शहर में प्रवेश करें" : "Enter City World");
+    ctaLabel ?? (isHi ? "इंदौर" : "Indore");
 
   return (
     <>
